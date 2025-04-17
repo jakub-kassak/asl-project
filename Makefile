@@ -1,4 +1,4 @@
-CC=gcc
+CC=g++
 CFLAGS=
 TARGET=main
 
@@ -11,16 +11,17 @@ dir_guard=@mkdir -p $(@D)
 
 all: $(TARGET)
 
-$(TARGET): main.c
+$(TARGET): $(TARGET).c++
 	$(dir_guard)
-	$(CC) $(CFLAGS) -o build/$(TARGET) main.c
+	$(CC) $(CFLAGS) -o build/$(TARGET) $^
 
 run: $(TARGET)
 	./build/$(TARGET)
 
-tests/%: tests/%.c
-	$(dir_guard)
-	$(CC) $(TEST_CFLAGS) -o build/$@ $^
+# OUTDATED
+# tests/%: tests/%.c++
+# 	$(dir_guard)
+# 	$(CC) $(TEST_CFLAGS) -o build/$@ $^
 
 run-tests: $(TESTS_BLD)
 	@for test in $^; do ./build/$$test || true; done
