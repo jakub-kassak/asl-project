@@ -5,11 +5,30 @@
 #include <stdlib.h>
 #include <unordered_set>
 
+using std::vector;
 typedef u_int64_t u64;
+typedef u_int32_t u32;
 template <typename I, typename U> using map = std::map<I, U>;
 const short ZERO = 0;
 const short ONE = 1;
 const short DASH = 2;
+
+int n;
+
+struct term {
+  u32 dashes;
+  u32 vars;
+
+  bool operator<(const term &other) const {
+    if (dashes != other.dashes)
+      return dashes < other.dashes;
+    return vars < other.vars;
+  }
+
+  bool operator==(const term &other) const {
+    return dashes == other.dashes && vars == other.vars;
+  }
+};
 
 void exitWithError(FILE *fp, const char *msg) {
   if (msg) {
@@ -60,90 +79,91 @@ void assertDimensions(int n_lines, int n) {
   }
 }
 
-u64 merge_minterms(u64 a, u64 b) {
-  u64 result = 0;
-  for (int i = 0; i < 32; ++i) {
-    short ba = (a >> (2 * i)) & 0b11;
-    short bb = (b >> (2 * i)) & 0b11;
-    if (ba == bb) {
-      result |= (ba << (2 * i));
-    } else {
-      result |= ((u64)0b10 << (2 * i)); // DASH
-    }
-  }
-  return result;
+inline term merge_minterms(term a, term b) {
+  u32 dashes = a.dashes | (a.vars ^ b.vars); // diff 1 bit between a and b
+  u32 vars = a.vars & (~(a.vars ^ b.vars));  // dashes[i] => !vars[i]
+  return {dashes, vars};
 }
 
-bool dashes_align(u64 a, u64 b) {
-  for (int i = 0; i < 32; ++i) {
-    short ba = (a >> (2 * i)) & 0b11;
-    short bb = (b >> (2 * i)) & 0b11;
-    if ((ba == DASH) != (bb == DASH))
-      return false;
-  }
-  return true;
-}
+inline bool dashes_align(term a, term b) { return a.dashes == b.dashes; }
 
-bool has_one_bit_difference(u64 a, u64 b) {
-  u64 res = a ^ b;
+inline bool has_one_bit_difference(term a, term b) {
+  u32 res = a.vars ^ b.vars;
   return res != 0 && (res & (res - 1)) == 0;
 }
 
-void print_minterms(u64 a) {
-  for (int i = 3; i >= 0; i--) {
-    if ((0b11L & (a >> (2 * i))) == ZERO)
-      printf("0");
-    else if ((0b11L & (a >> (2 * i))) == ONE)
+void print_minterm(term a) {
+  for (int i = n - 1; i >= 0; i--) {
+    if (1 & (a.dashes >> i))
+      printf("-");
+    else if (1 & (a.vars >> i))
       printf("1");
     else
-      printf("-");
+      printf("0");
   }
   printf("\n");
 }
 
-map<u64, bool> *get_prime_implicants(map<u64, bool> *minterms,
-                                     map<u64, bool> *primeImplicants) {
-  int merge_count = 0;
-  auto it1 = minterms->begin();
-  for (auto it1 = minterms->begin(); it1 != minterms->end(); it1++) {
-    auto it2 = it1;
-    it2++;
-    for (; it2 != minterms->end(); it2++) {
-      u64 m1 = it1->first, m2 = it2->first;
-      print_minterms(m1);
-      print_minterms(m2);
-      if (dashes_align(m1, m2) && has_one_bit_difference(m1, m2)) {
-        u64 merged_term = merge_minterms(m1, m2);
-        print_minterms(merged_term);
-        if (primeImplicants->find(merged_term) == primeImplicants->end()) {
-          merge_count++;
-          (*primeImplicants)[merged_term] = false;
+int BitsSetTable256[256];
+
+void initializeBitsSetTable() {
+  BitsSetTable256[0] = 0;
+  for (int i = 0; i < 256; i++) {
+    BitsSetTable256[i] = (i & 1) + BitsSetTable256[i / 2];
+  }
+}
+
+u32 count_set_bits(u32 n) {
+  return (BitsSetTable256[n & 0xff] + BitsSetTable256[(n >> 8) & 0xff] +
+          BitsSetTable256[(n >> 16) & 0xff] + BitsSetTable256[n >> 24]);
+}
+
+void get_prime_implicants(map<term, bool> *minterms, vector<term> &output,
+                          u32 n) {
+  bool merge_count = false;
+  map<term, bool> primeImplicants[n + 1];
+  for (int i = 0; i < n; i++) {
+    for (auto &e1 : minterms[i]) {
+      for (auto &e2 : minterms[i + 1]) {
+        term m1 = e1.first;
+        term m2 = e2.first;
+        print_minterm(m1);
+        print_minterm(m2);
+        if (dashes_align(m1, m2) && has_one_bit_difference(m1, m2)) {
+          term merged_term = merge_minterms(m1, m2);
+          print_minterm(merged_term);
+          if (primeImplicants[i].find(merged_term) ==
+              primeImplicants[i].end()) {
+            merge_count = true;
+            primeImplicants[i][merged_term] = false;
+          }
+          e1.second = e2.second = true;
         }
-        (*minterms)[m1] = true;
-        (*minterms)[m2] = true;
       }
     }
   }
 
-  for (auto &[minterm, merged] : *minterms) {
-    if (!merged) {
-      if (primeImplicants->find(minterm) == primeImplicants->end())
-        (*primeImplicants)[minterm] = false;
+  u32 cnt = 0;
+  for (int i = 0; i < n; i++) {
+    for (auto &[minterm, merged] : minterms[i]) {
+      if (!merged) {
+        output.push_back(minterm);
+      }
     }
   }
-
-  if (merge_count > 0) {
-    minterms->clear();
-    primeImplicants = get_prime_implicants(primeImplicants, minterms);
+  if (merge_count)
+    return get_prime_implicants(primeImplicants, output, n);
+  for (int i = 0; i < n; i++) {
+    for (auto [m, _] : primeImplicants[i])
+      output.push_back(m);
   }
-  return primeImplicants;
 }
 
 int main(int argc, char *argv[]) {
   checkCommandLineArgs(argc, argv);
 
   FILE *fp = checkFileOpen(argv[1]);
-  int n = read_n(fp);
+  n = read_n(fp);
 
   char line[256];
   int n_lines = 0;
@@ -158,27 +178,29 @@ int main(int argc, char *argv[]) {
     exitWithError(fp, "Error skipping first line.");
   }
 
-  map<u64, bool> minterms;
+  initializeBitsSetTable();
+  map<term, bool> minterm_sets[n + 1];
   for (int i = 0; i < n_lines; i++) {
     fgets(line, sizeof(line), fp);
-    u64 mt = 0;
+    u32 vars = 0;
     int j = 0;
     for (; j < n; j++) {
-      if (line[n - j - 1] == '0')
-        mt |= ZERO << (2 * j);
-      else
-        mt |= ONE << (2 * j);
+      if (line[n - j - 1] == '1')
+        vars |= 1 << j;
     }
-    minterms[mt] = false;
+    term minterm = {0, vars};
+    u32 bit_count = count_set_bits(vars);
+    print_minterm(minterm);
+    minterm_sets[bit_count][minterm] = false;
   }
   fclose(fp);
-  map<u64, bool> minterms2;
 
-  map<u64, bool> *primes = get_prime_implicants(&minterms, &minterms2);
+  vector<term> primes;
+  get_prime_implicants(minterm_sets, primes, n);
 
   printf("\n");
-  for (auto [m, _] : *primes) {
-    print_minterms(m);
+  for (auto m : primes) {
+    print_minterm(m);
   }
 
   FILE *out = fopen("output.out", "w");
@@ -191,13 +213,14 @@ int main(int argc, char *argv[]) {
   fprintf(out, "p d %d 0\n", n);
 
   // Write each prime implicant as a clause
-  for (auto [m, _] : *primes) {
+  for (auto minterm : primes) {
     for (int i = n - 1; i >= 0; --i) {
-      short val = (m >> (2 * i)) & 0b11;
-      if (val == ZERO)
-        fprintf(out, "-%d ", n - i);
-      else if (val == ONE)
+      if (1 & (minterm.dashes >> i))
+        continue;
+      if (1 & (minterm.vars >> i))
         fprintf(out, "%d ", n - i);
+      else
+        fprintf(out, "-%d ", n - i);
     }
     fprintf(out, "0\n");
   }
