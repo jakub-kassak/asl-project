@@ -14,6 +14,10 @@ const short ZERO = 0;
 const short ONE = 1;
 const short DASH = 2;
 
+#ifndef DIM
+// DIM == 0 means, that we don't want to compile for a specific variable count.
+#define DIM 0
+#endif
 int n;
 
 struct term {
@@ -75,7 +79,12 @@ void assertDimensions(int n_lines, int n) {
     exit(EXIT_FAILURE);
   }
   if (32 < n) {
-    fprintf(stderr, "the number of variables is too large");
+    fprintf(stderr, "the number of variables is too large.\n");
+    exit(EXIT_FAILURE);
+  }
+
+  if(DIM != 0 && n != DIM) {
+    fprintf(stderr, "the number of variables(%d) does not match the dimension compiled for(%d).\n", n, DIM);
     exit(EXIT_FAILURE);
   }
 }

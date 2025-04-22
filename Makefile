@@ -3,7 +3,7 @@ CFLAGS=
 TARGET=main
 BUILD=build
 
-DEBUG_CFLAGS=-DDEBUG
+DEBUG_CFLAGS=-DDEBUG -g
 
 TESTS_SRC=$(shell find tests/ -name "*.c")
 TESTS_BLD=$(subst tests/,tests/,$(TESTS_SRC:.c=))
@@ -18,7 +18,12 @@ $(TARGET): build/$(TARGET)
 
 build/$(TARGET): $(TARGET).c++
 	$(dir_guard)
-	$(CC) $(CFLAGS) -o build/$(TARGET) $^
+	$(CC) $(CFLAGS) -o $@ $^
+
+# Compiled to a given dimension.
+build/$(TARGET)_%: $(TARGET).c++
+	$(dir_guard)
+	$(CC) $(CFLAGS) -DDIM=$* -o $@ $^
 
 build/debug_$(TARGET): $(TARGET).c++
 	$(dir_guard)
