@@ -1,23 +1,38 @@
 CC=g++
 CFLAGS=
 TARGET=main
+BUILD=build
+
+DEBUG_CFLAGS=-DDEBUG
 
 TESTS_SRC=$(shell find tests/ -name "*.c")
 TESTS_BLD=$(subst tests/,tests/,$(TESTS_SRC:.c=))
 TEST_CFLAGS=$(CFLAGS) -lcriterion
 
 # Create non-existing directories.
-dir_guard=@mkdir -p $(@D)
+dir_guard=@mkdir -p build
 
 all: $(TARGET)
 
-$(TARGET): $(TARGET).c++
+$(TARGET): build/$(TARGET)
+
+build/$(TARGET): $(TARGET).c++
 	$(dir_guard)
 	$(CC) $(CFLAGS) -o build/$(TARGET) $^
 
-run: $(TARGET)
-	./build/$(TARGET)
+build/debug_$(TARGET): $(TARGET).c++
+	$(dir_guard)
+	$(CC) $(CFLAGS) $(DEBUG_CFLAGS) -o build/debug_$(TARGET) $^
 
+run: build/$(TARGET)
+	@mkdir -p out
+	build/$(TARGET) $(arg)
+
+run-debug: build/debug_$(TARGET)
+	@mkdir -p out
+	build/debug_$(TARGET) $(arg)
+
+	
 # OUTDATED
 # tests/%: tests/%.c++
 # 	$(dir_guard)

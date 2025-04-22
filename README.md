@@ -6,9 +6,12 @@ In this project we optimize the procedure of reducing the minterms (The set of a
 We have a `nix-shell` that sets the environment up to compile the project. Then we can use the `Makefile` to compile the project for us.
 
 - `make main` to create the executable as `build/main`.
+- `make run arg=[arg]` runs the executable in `build/main arg`
+- `make run-debug arg=[arg]` runs the executable in `build/debug/main arg` which gets compiled with the `-DDEBUG` flag to allow debugging.
+
 
 ## Using the binary
-With `build/main [input file]` we can run the binary on some input file.
+With `build/main [input file]` we can run the binary on some input file. This can also be achieved by runnint `make run arg=[input file]`.
 
 ## Benchmarks
 TODO

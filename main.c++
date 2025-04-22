@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <bitset>
+#include <vector>
 #include <map>
 #include <stdio.h>
 #include <stdlib.h>
@@ -104,6 +105,14 @@ void print_minterm(term a) {
   printf("\n");
 }
 
+#ifdef DEBUG
+#define PRINT_MINTERM(m) print_minterm(m)
+#define DEBUG_PRINT true
+#else
+#define PRINT_MINTERM(m)
+#define DEBUG_PRINT false
+#endif
+
 int BitsSetTable256[256];
 
 void initializeBitsSetTable() {
@@ -127,11 +136,11 @@ void get_prime_implicants(map<term, bool> *minterms, vector<term> &output,
       for (auto &e2 : minterms[i + 1]) {
         term m1 = e1.first;
         term m2 = e2.first;
-        print_minterm(m1);
-        print_minterm(m2);
+        PRINT_MINTERM(m1);
+        PRINT_MINTERM(m2);
         if (dashes_align(m1, m2) && has_one_bit_difference(m1, m2)) {
           term merged_term = merge_minterms(m1, m2);
-          print_minterm(merged_term);
+          PRINT_MINTERM(merged_term);
           if (primeImplicants[i].find(merged_term) ==
               primeImplicants[i].end()) {
             merge_count = true;
@@ -190,7 +199,7 @@ int main(int argc, char *argv[]) {
     }
     term minterm = {0, vars};
     u32 bit_count = count_set_bits(vars);
-    print_minterm(minterm);
+    PRINT_MINTERM(minterm);
     minterm_sets[bit_count][minterm] = false;
   }
   fclose(fp);
@@ -198,14 +207,16 @@ int main(int argc, char *argv[]) {
   vector<term> primes;
   get_prime_implicants(minterm_sets, primes, n);
 
-  printf("\n");
-  for (auto m : primes) {
-    print_minterm(m);
+  if(DEBUG_PRINT) {
+    printf("\n");
+    for (auto m : primes) {
+      PRINT_MINTERM(m);
+    }
   }
 
-  FILE *out = fopen("output.out", "w");
+  FILE *out = fopen("out/output.out", "w");
   if (!out) {
-    perror("fopen output.out");
+    perror("fopen out/output.out");
     exit(EXIT_FAILURE);
   }
 

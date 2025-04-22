@@ -1,3 +1,8 @@
 # Build output
 build/*
+
+# Output
+out/*
+
+# VSCode
 .vscode
