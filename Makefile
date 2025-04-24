@@ -1,7 +1,8 @@
-CC=g++
+CC=gcc
 CFLAGS=
 TARGET=main
-BUILD=build
+
+DEPS=debug.h
 
 DEBUG_CFLAGS=-DDEBUG -g
 
@@ -16,16 +17,16 @@ all: $(TARGET)
 
 $(TARGET): build/$(TARGET)
 
-build/$(TARGET): $(TARGET).c++
+build/$(TARGET): $(TARGET).c $(DEPS)
 	$(dir_guard)
 	$(CC) $(CFLAGS) -o $@ $^
 
 # Compiled to a given dimension.
-build/$(TARGET)_%: $(TARGET).c++
+build/$(TARGET)_%: $(TARGET).c $(DEPS)
 	$(dir_guard)
 	$(CC) $(CFLAGS) -DDIM=$* -o $@ $^
 
-build/debug_$(TARGET): $(TARGET).c++
+build/debug_$(TARGET): $(TARGET).c $(DEPS)
 	$(dir_guard)
 	$(CC) $(CFLAGS) $(DEBUG_CFLAGS) -o build/debug_$(TARGET) $^
 
@@ -39,7 +40,7 @@ run-debug: build/debug_$(TARGET)
 
 	
 # OUTDATED
-# tests/%: tests/%.c++
+# tests/%: tests/%.c
 # 	$(dir_guard)
 # 	$(CC) $(TEST_CFLAGS) -o build/$@ $^
 
