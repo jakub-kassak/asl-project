@@ -69,11 +69,11 @@ int read_n(FILE *fp) {
 }
 
 void assertDimensions(int n_lines, int n) {
-  if (n_lines <= 0 || n <= 0) {
+  if (n_lines < 0 || n <= 0) {
     fprintf(stderr, "Invalid dimensions for the matrix.\n");
     exit(EXIT_FAILURE);
   }
-  if (32 < n) {
+  if (64 < n) {
     fprintf(stderr, "the number of variables is too large.\n");
     exit(EXIT_FAILURE);
   }
@@ -166,7 +166,7 @@ void get_prime_implicants(marked_term_vector *minterms,  marked_term_vector *out
   }
 
   bool any_merge = false;
-  for (u64 i = 0; i < n; i++) {
+  for (u64 i = 0; i < n+1; i++) {
     marked_term_vector group0 = minterms[i];
     for (u64 j = 0; j < group0.size; j++) {
       any_merge |= group0.data[j].mark;
