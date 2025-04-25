@@ -20,21 +20,33 @@ def run_process(process: str, input: str, output: str | None = None) -> str:
         result = subprocess.run([process, input, output])
 
 
-def generate(process: str, input: str, output: str, n: int, n_lines: int):
-    generate_input_file(input, n, n_lines)
-    run_process(process, input, output)
-
 def compare_output_to_file(output: str, expected_file: str) -> bool:
     with open(expected_file, 'r') as f:
         expected = f.readlines()
-    
+
+    actual = [l+"\n" for l in output.strip().split("\n")]  
     ok = True
-    for line in output.strip().split("\n"):
-        if f"{line}\n" not in expected:
+
+    if len(actual) != len(expected):
+        print(f"files not same size.")
+        ok = False
+
+    for line in actual:
+        if line not in expected:
             print(f"line not found: '{line}'")
-            ok = False
-        
+            ok = False    
+
+    for line in expected:
+        if line not in actual:
+            print(f"line not found: '{line}'")
+            ok = False    
+
     return ok
+
+
+def generate(process: str, input: str, output: str, n: int, n_lines: int):
+    generate_input_file(input, n, n_lines)
+    run_process(process, input, output)
 
 def test(process: str, input: str, expected_file: str):
     output = run_process(process, input)
