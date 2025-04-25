@@ -18,4 +18,10 @@ With `build/main [input file]` we can run the binary on some input file. This ca
 TODO
 
 ## Testing
-TODO
+Currently we only have a testing prototype. To use it:
+
+```bash
+make testing # Creates the main executable and the tmp dir.
+python3 ./tools/testing.py generate source-of-truth tmp # generates 1 test case in  sot example: ../Quine-McCluskey/denseqmc
+python3 ./tools/testing.py test build/main tmp            # checks the binary against that 1 test case
+```

@@ -30,6 +30,28 @@ typedef struct marked_term_vector_s {
   marked_term *data;
 } marked_term_vector;
 
+// Selection sort.
+void sort_marked_term_vector(marked_term_vector vec) {
+  for(u64 m = 0; m < vec.size; m++) {
+    u64 m_i = m;
+    term min = vec.data[m].t;
+
+    for(u64 i = m+1; i < vec.size; i++) {
+      if (vec.data[i].t.dashes < min.dashes || vec.data[i].t.dashes == min.dashes && vec.data[i].t.vars < min.vars ) {
+        m_i = i;
+        min = vec.data[i].t;
+      }
+    }
+
+    if(m_i != m) {
+      marked_term tmp = vec.data[m];
+      vec.data[m] = vec.data[m_i];
+      vec.data[m_i] = tmp;
+    }
+  }
+}
+
+
 void exitWithError(FILE *fp, const char *msg) {
   if (msg) {
     fprintf(stderr, "%s\n", msg);
@@ -42,7 +64,7 @@ void exitWithError(FILE *fp, const char *msg) {
 
 void checkCommandLineArgs(int argc, char *argv[]) {
   if (argc < 2) {
-    fprintf(stderr, "usage - main.out [input file]");
+    fprintf(stderr, "usage - main <input file> [output file]");
     exit(EXIT_FAILURE);
   }
 }
@@ -172,8 +194,16 @@ void get_prime_implicants(marked_term_vector *minterms,  marked_term_vector *out
       any_merge |= group0.data[j].mark;
       
       if (!group0.data[j].mark) {
-        output->data[output->size].t = group0.data[j].t;
-        output->size += 1;
+        // Only add to output, if it is not already in there.
+        bool found = false;
+        for(u64 t = 0; t < output->size && !found; t++) {
+          found |= term_eq(output->data[t].t, group0.data[j].t);
+        }
+
+        if (!found) {
+          output->data[output->size].t = group0.data[j].t;
+          output->size += 1;
+        }
       }
     }
   }
@@ -235,6 +265,8 @@ int main(int argc, char *argv[]) {
 
   get_prime_implicants(minterm_sets, &primes, n);
 
+  // Sort Terms to make it easier to debug.
+  sort_marked_term_vector(primes);
   if(DEBUG_PRINT) {
     printf("\n");
     for (u64 p = 0; p < primes.size; p++) {
@@ -242,14 +274,21 @@ int main(int argc, char *argv[]) {
     }
   }
 
-  FILE *out = fopen("out/output.out", "w");
-  if (!out) {
-    perror("fopen out/output.out");
-    exit(EXIT_FAILURE);
+  // Default stdout to make testing easier.
+  FILE *out = stdout;
+  if (argc >= 3) {
+    char *output_file = argv[2];
+    out = fopen(output_file, "w");
+    
+    if (!out) {
+      fprintf(stderr, "output file: %s\n", output_file);
+      perror("fopen output");
+      exit(EXIT_FAILURE);
+    }
   }
 
-  // Write header: p d <vars> 0
-  fprintf(out, "p d %d 0\n", n);
+  // Write header: p dnf <vars> 0
+  fprintf(out, "p dnf %d 0\n", n);
 
   // Write each prime implicant as a clause
   for (u64 p = 0; p < primes.size; p++) {

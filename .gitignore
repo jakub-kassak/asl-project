@@ -3,6 +3,7 @@ build/*
 
 # Output
 out/*
+tmp/*
 
 # VSCode
 .vscode

@@ -16,6 +16,7 @@ dir_guard=@mkdir -p build
 all: $(TARGET)
 
 $(TARGET): build/$(TARGET)
+	@echo $(TARGET)
 
 build/$(TARGET): $(TARGET).c $(DEPS)
 	$(dir_guard)
@@ -38,11 +39,9 @@ run-debug: build/debug_$(TARGET)
 	@mkdir -p out
 	build/debug_$(TARGET) $(arg)
 
-	
-# OUTDATED
-# tests/%: tests/%.c
-# 	$(dir_guard)
-# 	$(CC) $(TEST_CFLAGS) -o build/$@ $^
+
+testing: $(TARGET)
+	@mkdir -p tmp
 
 run-tests: $(TESTS_BLD)
 	@for test in $^; do ./build/$$test || true; done
