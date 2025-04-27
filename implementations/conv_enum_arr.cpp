@@ -3,7 +3,7 @@
 #include <chrono>
 
 extern "C" {
-#include "solver_bool_str.h"
+#include "solver_enum_arr.h"
 }
 
 run_result run_solve(const size_t n, const std::vector<bool>& f) {

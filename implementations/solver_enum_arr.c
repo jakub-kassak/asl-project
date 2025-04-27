@@ -1,4 +1,4 @@
-#include "solver_bool_str.h"
+#include "solver_enum_arr.h"
 
 static bool check_dashes_align(const size_t n, const implicant_t m1, const implicant_t m2) {
   for (size_t i = 0; i < n; i++) {
