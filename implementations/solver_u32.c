@@ -4,12 +4,12 @@ static bool check_dashes_align(const implicant_t m1, const implicant_t m2) {
   return m1.dashes == m2.dashes;
 }
 
-bool check_minterm_difference(const implicant_t m1, const implicant_t m2) {
+static bool check_minterm_difference(const implicant_t m1, const implicant_t m2) {
   const uint32_t xr = m1.vars ^ m2.vars;
   return xr != 0 && (xr & (xr - 1)) == 0;
 }
 
-implicant_t merge_minterms(const implicant_t m1, const implicant_t m2) {
+static implicant_t merge_minterms(const implicant_t m1, const implicant_t m2) {
   const uint32_t xr = m1.vars ^ m2.vars;
   return (implicant_t) {
     .vars = m1.vars & ~xr,
@@ -17,13 +17,13 @@ implicant_t merge_minterms(const implicant_t m1, const implicant_t m2) {
   };
 }
 
-bool terms_eq(const implicant_t t1, const implicant_t t2) {
+static bool terms_eq(const implicant_t t1, const implicant_t t2) {
   return t1.vars == t2.vars && t1.dashes == t2.dashes;
 }
 
 typedef result_t term_set_t;
 
-result_t get_prime_implicants(term_set_t terms) {
+static result_t get_prime_implicants(term_set_t terms) {
   size_t count_allocated = 16;
   term_set_t result;
   result.count = 0;

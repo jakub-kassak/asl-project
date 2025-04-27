@@ -9,7 +9,7 @@ static bool check_dashes_align(const size_t n, const implicant_t m1, const impli
   return true;
 }
 
-bool check_minterm_difference(const size_t n, const implicant_t m1, const implicant_t m2) {
+static bool check_minterm_difference(const size_t n, const implicant_t m1, const implicant_t m2) {
   size_t diff_bits = 0;
   for (size_t i = 0; i < n; i++) {
     if ((m1[i] == Zero) != (m2[i] == Zero)) {
@@ -19,7 +19,7 @@ bool check_minterm_difference(const size_t n, const implicant_t m1, const implic
   return diff_bits == 1;
 }
 
-varval_t *merge_minterms(const size_t n, const implicant_t m1, const implicant_t m2) {
+static varval_t *merge_minterms(const size_t n, const implicant_t m1, const implicant_t m2) {
   varval_t *r = (varval_t *)malloc(sizeof(varval_t) * n);
   for (size_t i = 0; i < n; i++) {
     if (m1[i] == m2[i]) {
@@ -31,7 +31,7 @@ varval_t *merge_minterms(const size_t n, const implicant_t m1, const implicant_t
   return r;
 }
 
-bool terms_eq(const size_t n, const implicant_t t1, const implicant_t t2) {
+static bool terms_eq(const size_t n, const implicant_t t1, const implicant_t t2) {
   for (size_t i = 0; i < n; i++) {
     if (t1[i] != t2[i]) {
       return false;
@@ -42,7 +42,7 @@ bool terms_eq(const size_t n, const implicant_t t1, const implicant_t t2) {
 
 typedef result_t term_set_t;
 
-result_t get_prime_implicants(const size_t n, term_set_t terms) {
+static result_t get_prime_implicants(const size_t n, term_set_t terms) {
   size_t count_allocated = 16;
   term_set_t result;
   result.count = 0;
