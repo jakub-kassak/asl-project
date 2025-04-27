@@ -3,7 +3,7 @@
 
 #include <iostream>
 
-// naive, implementation solution
+// naive, slow solution
 std::vector<uni_implicant> ref_solve(const size_t n, const std::vector<bool>& f) {
   std::vector<uni_implicant> all_implicants;
   const size_t c = 1 << n;
@@ -27,15 +27,6 @@ std::vector<uni_implicant> ref_solve(const size_t n, const std::vector<bool>& f)
       }
     }
   }
-  /*
-  for (const auto imp : all_implicants) {
-    std::cout << "vars " << imp.vars << ", dashes " << imp.dashes << std::endl;
-  }
-  */
-  //all_implicants.clear();
-  //all_implicants.push_back({ .vars = 0, .dashes = 0 });
-  //all_implicants.push_back({ .vars = 0, .dashes = 1 });
-  //std::cout << "found " << all_implicants.size() << " implicants" << std::endl;
   std::vector<uni_implicant> prime_implicants;
   for (const uni_implicant imp1 : all_implicants) {
     bool not_prime = false;
