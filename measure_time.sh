@@ -16,6 +16,8 @@ do
     #./timing_u64_no_rec $n $seed >> $outfile
     echo -n "u64 no recheck,$n,$seed," >> $outfile
     ./timing_u64_no_recheck $n $seed >> $outfile
+    echo -n "u64 no recheck + bit count,$n,$seed," >> $outfile
+    ./timing_u64_bit_count $n $seed >> $outfile
     #echo -n "u32,$n,$seed," >> $outfile
     #./timing_u32 $n $seed >> $outfile
   done
