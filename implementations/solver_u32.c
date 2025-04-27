@@ -23,7 +23,7 @@ bool terms_eq(const implicant_t t1, const implicant_t t2) {
 
 typedef result_t term_set_t;
 
-result_t get_prime_implicants(const size_t n, term_set_t terms) {
+result_t get_prime_implicants(term_set_t terms) {
   size_t count_allocated = 16;
   term_set_t result;
   result.count = 0;
@@ -79,7 +79,7 @@ result_t get_prime_implicants(const size_t n, term_set_t terms) {
   if (numberOfMerges == 0) {
     return result;
   } else {
-    return get_prime_implicants(n, result);
+    return get_prime_implicants(result);
   }
 }
 
@@ -103,5 +103,5 @@ result_t solve(const size_t n, const bool *f) {
       nxt++;
     }
   }
-  return get_prime_implicants(n, minterms);
+  return get_prime_implicants(minterms);
 }
