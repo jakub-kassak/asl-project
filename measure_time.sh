@@ -12,5 +12,7 @@ do
     ./timing_bool_str $n $seed >> $outfile
     echo -n "u64,$n,$seed," >> $outfile
     ./timing_u64 $n $seed >> $outfile
+    echo -n "u32,$n,$seed," >> $outfile
+    ./timing_u32 $n $seed >> $outfile
   done
 done
