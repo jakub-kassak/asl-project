@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 typedef struct {
   uint64_t vars;
@@ -11,4 +12,4 @@ typedef struct {
   implicant_t *implicants;
 } result_t;
 
-result_t solve(size_t n, bool *f);
+result_t solve(size_t n, const bool *f);
