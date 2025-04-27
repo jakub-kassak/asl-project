@@ -1,0 +1,14 @@
+#include <stdlib.h>
+#include <stdint.h>
+
+typedef struct {
+  uint64_t vars;
+  uint64_t dashes;
+} implicant_t;
+
+typedef struct {
+  size_t count;
+  implicant_t *implicants;
+} result_t;
+
+result_t solve(size_t n, bool *f);
