@@ -18,8 +18,8 @@ def plot_min_time_by_impl(csv_path: str):
     
     plt.yscale('log')
     plt.xlabel('n')
-    plt.ylabel('Min time (log scale)')
-    plt.title('Performance by Implementation')
+    plt.ylabel('Min time (seconds, log scale)')
+    plt.title('Runtime by Implementation')
     plt.grid(True, which='both', ls='--', lw=0.5)
     plt.legend(title='impl')
     plt.tight_layout()
