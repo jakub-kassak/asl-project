@@ -57,6 +57,23 @@ std::vector<uni_implicant> ref_solve(const size_t n, const std::vector<bool>& f)
   return prime_implicants;
 }
 
+bool implicant_set_subset(const std::vector<uni_implicant>& s1, const std::vector<uni_implicant>& s2) {
+  // Check that `s1` is contained in `s2`.
+  for (const uni_implicant imp1 : s1) {
+    bool found = false;
+    for (const uni_implicant imp2 : s2) {
+      if (imp1.dashes == imp2.dashes && imp1.vars == imp2.vars) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /// Returns `true` iff `s1` and `s2` represent the same set of elements. (possibly with different ordering and multiplicities)
 bool implicant_set_same(const std::vector<uni_implicant>& s1, const std::vector<uni_implicant>& s2) {
   // Check that `s1` is contained in `s2`.
@@ -133,5 +150,11 @@ int main(int argc, char **argv) {
     std::cout << "The implicant sets are the same!" << std::endl;
   } else {
     std::cout << "The implicant sets ARE NOT the same!" << std::endl;
+    if (!implicant_set_subset(ref_implicants, sol_implicants)) {
+      std::cout << "The reference solution has implicants that the solution under test doesn't have." << std::endl;
+    }
+    if (!implicant_set_subset(sol_implicants, ref_implicants)) {
+      std::cout << "The solution under test has implicants that the reference solution doesn't have." << std::endl;
+    }
   }
 }
