@@ -4,6 +4,7 @@
 #include "generator.hpp"
 
 #include <iostream>
+#include <format>
 
 // brute-force solution, useful to compare results from our (optimizied) implementations to to check correctness
 std::vector<uni_implicant> ref_solve(const size_t n, const std::vector<bool>& f) {
@@ -119,42 +120,133 @@ bool implicant_set_no_duplicates(const std::vector<uni_implicant>& s) {
   return true;
 }
 
+struct test_input {
+  std::string name;
+  size_t n;
+  std::vector<bool> f;
+
+  // invariant: f.size() == 1 << n
+};
+
+test_input make_all_zeros_test_case(const size_t n) {
+  return (test_input) {
+    .name = "all zeros",
+    .n = n,
+    .f = std::vector<bool>(1 << n, false)
+  };
+}
+
+test_input make_all_ones_test_case(const size_t n) {
+  return (test_input) {
+    .name = "all ones",
+    .n = n,
+    .f = std::vector<bool>(1 << n, true)
+  };
+}
+
+test_input make_pseudorandom_test_case(const size_t n, const double density, const size_t seed) {
+  return (test_input) {
+    .name = std::format("pseudorandom with density {} and seed {}", density, seed),
+    .n = n,
+    .f = generate_random_input(n, seed, density)
+  };
+}
+
+std::vector<test_input> make_default_test_cases() {
+  std::vector<test_input> res;
+  res.push_back(make_all_zeros_test_case(0));
+  res.push_back(make_all_zeros_test_case(3));
+  res.push_back(make_all_zeros_test_case(7));
+  res.push_back(make_all_ones_test_case(0));
+  res.push_back(make_all_ones_test_case(3));
+  res.push_back(make_all_ones_test_case(7));
+  res.push_back(make_pseudorandom_test_case(7, 0.1, 802));
+  res.push_back(make_pseudorandom_test_case(7, 0.5, 802));
+  res.push_back(make_pseudorandom_test_case(7, 0.9, 802));
+  res.push_back(make_pseudorandom_test_case(9, 0.1, 42));
+  res.push_back(make_pseudorandom_test_case(9, 0.5, 42));
+  res.push_back(make_pseudorandom_test_case(9, 0.9, 42));
+  {
+    // this is the example from the readme of the hellman/Quine-McCluskey repo
+
+    const size_t n = 5;
+    std::vector<bool> f(1 << n, false);
+    f[0b00000] = f[0b00010] = f[0b01000] = f[0b01010] = f[0b00100] = true;
+    res.push_back({
+        .name = std::format("example from the readme of the hellman/Quine-McCluskey repo", n),
+        .n = n,
+        .f = f
+    });
+  }
+  {
+    const size_t n = 4;
+    std::vector<bool> f(1 << n, false);
+    f[0b0100] = f[0b1000] = f[0b1001] = f[0b1010] = f[0b1011] = f[0b1100] = f[0b1110] = f[0b1111] = true;
+    res.push_back({
+        .name = "hardcoded, manually chosen",
+        .n = n,
+        .f = f
+    });
+  }
+  return res;
+}
+
+bool is_num(const std::string& s) {
+  if (s.empty()) {
+    return false;
+  }
+  for (const char c : s) {
+    if (!std::isdigit(c)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 int main(int argc, char **argv) {
-  if (argc < 3) {
-    std::cout << "Usage: " << argv[0] << " <number-of-variables> <input-seed>\n";
+  const bool is_default = argc == 1;
+  const bool is_custom = argc == 3 && is_num(argv[1]) && is_num(argv[2]);
+  if (!is_default && !is_custom) {
+    std::cout << "Usage: " << argv[0] << " <number-of-variables> <input-seed>" << std::endl;
+    std::cout << "(or no arguments for default test set)" << std::endl;
     return EXIT_FAILURE;
   }
 
-  const size_t n = std::stoull(argv[1]);
-  const size_t seed = std::stoull(argv[2]);
+  const std::vector<test_input> test_cases =
+    is_custom
+      ? std::vector<test_input>(1, make_pseudorandom_test_case(std::stoull(argv[1]), 0.5, std::stoull(argv[2])))
+      : make_default_test_cases();
 
-  const std::vector<bool> f = generate_random_input(n, seed);
+  size_t fail_count = 0;
+  for (const test_input& ti : test_cases) {
+    std::cout << "TEST " << ti.name << ", n = " << ti.n << std::endl;
+    const std::vector<uni_implicant> ref_implicants = ref_solve(ti.n, ti.f);
+    if (!implicant_set_no_duplicates(ref_implicants)) {
+      std::cout << "The REFERENCE solution has DUPLICATES! (very weird!)" << std::endl;
+    }
 
-  const std::vector<uni_implicant> ref_implicants = ref_solve(n, f);
-  std::cout << "The reference solution found " << ref_implicants.size() << " prime implicants." << std::endl;
-  if (implicant_set_no_duplicates(ref_implicants)) {
-    std::cout << "It does not have duplicates. (good)" << std::endl;
-  } else {
-    std::cout << "It does have DUPLICATES. (weird!)" << std::endl;
-  }
-
-  const std::vector<uni_implicant> sol_implicants = run_solve(n, f).implicants;
-  std::cout << "The solution under test found " << sol_implicants.size() << " prime implicants." << std::endl;
-  if (implicant_set_no_duplicates(sol_implicants)) {
-    std::cout << "It does not have duplicates. (good)" << std::endl;
-  } else {
-    std::cout << "It does have DUPLICATES. (bad)" << std::endl;
-  }
-
-  if (implicant_set_same(ref_implicants, sol_implicants)) {
-    std::cout << "The implicant sets are the same!" << std::endl;
-  } else {
-    std::cout << "The implicant sets ARE NOT the same!" << std::endl;
+    const std::vector<uni_implicant> sol_implicants = run_solve(ti.n, ti.f).implicants;
+    bool fail = false;
+    if (!implicant_set_no_duplicates(ref_implicants)) {
+      std::cout << "The solutions under test has DUPLICATES! (bad)" << std::endl;
+      fail = true;
+    }
     if (!implicant_set_subset(ref_implicants, sol_implicants)) {
-      std::cout << "The reference solution has implicants that the solution under test doesn't have." << std::endl;
+      std::cout << "The reference solution has implicants that the solution under test doesn't have! (bad)" << std::endl;
+      fail = true;
     }
     if (!implicant_set_subset(sol_implicants, ref_implicants)) {
-      std::cout << "The solution under test has implicants that the reference solution doesn't have." << std::endl;
+      std::cout << "The solution under test has implicants that the reference solution doesn't have! (bad)" << std::endl;
+      fail = true;
     }
+    std::cout << (fail ? "FAIL" : "OK") << std::endl;
+    if (fail) {
+      fail_count++;
+    }
+  }
+  if (fail_count) {
+    std::cout << fail_count << " test cases FAILED" << std::endl;
+  } else {
+    std::cout << "ALL OK" << std::endl;
   }
 }
