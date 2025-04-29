@@ -1,4 +1,5 @@
 #include "../conv.hpp"
+#include "../tsc_x86.h"
 #include <cassert>
 #include <chrono>
 
@@ -6,7 +7,7 @@ extern "C" {
 #include "solver_u64.h"
 }
 
-run_result run_solve(const size_t n, const std::vector<bool>& f) {
+run_result run_solve(const size_t n, const std::vector<bool> &f) {
   assert(n <= 8 * sizeof(uint64_t));
 
   const size_t c = 1 << n;
@@ -15,9 +16,13 @@ run_result run_solve(const size_t n, const std::vector<bool>& f) {
   bool *f_conv = new bool[c];
   std::copy(f.begin(), f.end(), f_conv);
 
+  // [TODO]: finish the implementation
+  myInt64 start, end;
   const auto time_start = std::chrono::high_resolution_clock::now();
 
+  start = start_tsc();
   const result_t result = solve(n, f_conv);
+  end = stop_tsc(start);
 
   const auto time_end = std::chrono::high_resolution_clock::now();
 
@@ -27,13 +32,10 @@ run_result run_solve(const size_t n, const std::vector<bool>& f) {
 
   for (size_t i = 0; i < result.count; i++) {
     const implicant_t implicant = result.implicants[i];
-    implicants[i] = { .vars = implicant.vars, .dashes = implicant.dashes };
+    implicants[i] = {.vars = implicant.vars, .dashes = implicant.dashes};
   }
 
   free(result.implicants);
 
-  return {
-    .implicants = implicants,
-    .time_taken = time_end - time_start
-  };
+  return {.implicants = implicants, .time_taken = time_end - time_start};
 }
