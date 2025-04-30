@@ -1,7 +1,9 @@
 #include "solver_enum_arr.h"
+#include "../cost.h"
 
 static bool check_dashes_align(const size_t n, const implicant_t m1, const implicant_t m2) {
   for (size_t i = 0; i < n; i++) {
+    ALGO_OP(1);
     if ((m1[i] == Dash) != (m2[i] == Dash)) {
       return false;
     }
@@ -12,6 +14,7 @@ static bool check_dashes_align(const size_t n, const implicant_t m1, const impli
 static bool check_minterm_difference(const size_t n, const implicant_t m1, const implicant_t m2) {
   size_t diff_bits = 0;
   for (size_t i = 0; i < n; i++) {
+    ALGO_OP(1);
     if ((m1[i] == Zero) != (m2[i] == Zero)) {
       diff_bits++;
     }
@@ -22,6 +25,7 @@ static bool check_minterm_difference(const size_t n, const implicant_t m1, const
 static varval_t *merge_minterms(const size_t n, const implicant_t m1, const implicant_t m2) {
   varval_t *r = (varval_t *)malloc(sizeof(varval_t) * n);
   for (size_t i = 0; i < n; i++) {
+    ALGO_OP(1);
     if (m1[i] == m2[i]) {
       r[i] = m1[i];
     } else {
@@ -33,6 +37,7 @@ static varval_t *merge_minterms(const size_t n, const implicant_t m1, const impl
 
 static bool terms_eq(const size_t n, const implicant_t t1, const implicant_t t2) {
   for (size_t i = 0; i < n; i++) {
+    ALGO_OP(1);
     if (t1[i] != t2[i]) {
       return false;
     }
@@ -117,7 +122,7 @@ result_t solve(const size_t n, const bool *f) {
       minterms.count++;
     }
   }
-  minterms.implicants = (implicant_t *)malloc(sizeof(implicant_t) * minterms.count);
+  minterms.implicants = (implicant_t *) malloc(sizeof(implicant_t) * minterms.count);
   size_t nxt = 0;
   for (size_t i = 0; i < c; i++) {
     if (f[i]) {
