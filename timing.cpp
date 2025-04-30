@@ -8,10 +8,13 @@
 
 operations global_operations = {.algo = 0, .support = 0};
 
+using std::cout, std::endl;
+
 int main(int argc, char **argv) {
   if (argc < 3) {
     std::cout << "Usage: " << argv[0]
-              << " <number-of-variables> <input-seed> [density (double)]\n";
+              << " <number-of-variables> <input-seed> [density (double)]"
+              << std::endl;
     return EXIT_FAILURE;
   }
 
@@ -28,12 +31,23 @@ int main(int argc, char **argv) {
 
   const auto run_instance = run_solve(n, f);
 
-  std::cout << "Took: " << run_instance.cycles_taken << " cycles" << std::endl;
+  // [TODO]: read from flag
+  const bool verbose = false;
+  if (verbose) {
+    cout << "Took: " << run_instance.cycles_taken << " cycles" << endl;
+  } else {
+    cout << run_instance.cycles_taken << endl;
+  }
 
   if (COST_ACTIVE) {
-    std::cout << "Algo Operations: " << global_operations.algo << std::endl;
-    std::cout << "Support Operations: " << global_operations.support
-              << std::endl;
+    if (verbose) {
+      std::cout << "Algo Operations: " << global_operations.algo << std::endl;
+      std::cout << "Support Operations: " << global_operations.support
+                << std::endl;
+    } else {
+      cout << global_operations.algo << endl;
+      cout << global_operations.support << endl;
+    }
   } else {
     std::cout << "Took: "
               << std::chrono::duration_cast<std::chrono::nanoseconds>(

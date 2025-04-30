@@ -1,119 +1,108 @@
 import matplotlib.pyplot as plt
 from subprocess import Popen, PIPE
-from statistics import median
+import secrets
+import argparse
 
-# Constants
-MAX_FREQ = 4.4
 
-acc = [2, 4, 8]
-base_arr = []
-opt_arr = {}
-for x in acc:
-    opt_arr[x] = []
-
-max_p = -1
-max_k = 1
-max_n = 2**6
-n = [2**x for x in range(6, 23)]
-y_ticks = [0.5 * x for x in range(13)]
-
-arr = []
-for m in n:
-    num_flops = 3 * m
-
-    for _ in range(30):
-        p = Popen(["./comp", str(m)], stdout=PIPE, stderr=PIPE)
-        stdout, stderr = p.communicate()
-        arr.append(float(stdout))
+def get_perf(impl_name: str, inputs: list[int]):
+    # [TODO]: consider running multiple times and get median
+    outputs = []
+    for n in inputs:
+        seed = secrets.randbelow(1_000_000)
+        p = Popen(
+            [f"./cost_{impl_name}", str(n), str(seed)],
+            stdout=PIPE,
+            stderr=PIPE,
+        )
+        stdout, err = p.communicate()
         p.terminate()
-    avg = median(arr)
-    res = num_flops / (avg * MAX_FREQ)
-    base_arr.append(res)
-    arr.clear()
+        if err:
+            print(f"Error while calling 'cost_{impl_name}'")
+            exit(1)
+        ops = int(stdout.decode("utf-8").split("\n")[:-1][1])
 
-    for x in acc:
-        for _ in range(30):
-            p = Popen([f"./comp-opt-{x}", str(m)], stdout=PIPE, stderr=PIPE)
-            stdout, stderr = p.communicate()
-            arr.append(float(stdout))
-            p.terminate()
-        avg = median(arr)
-        res = num_flops / (avg * MAX_FREQ)
-        opt_arr[x].append(res)
-        arr.clear()
+        p = Popen(
+            [f"./cycle_{impl_name}", str(n), str(seed)],
+            stdout=PIPE,
+            stderr=PIPE,
+        )
+        stdout, err = p.communicate()
+        p.terminate()
+        if err:
+            print(f"Error while calling 'cycle_{impl_name}'")
+            exit(1)
+        cycles = int(stdout.decode("utf-8").split("\n")[:-1][0])
 
-        if res > max_p:
-            max_p = res
-            max_k = x
-            max_n = m
+        outputs.append(ops / cycles)
 
-# Temp
-# base_arr = [0.85 for _ in range(6, 24)]
-# opt_arr = [0.95 for _ in range(6, 24)]
+    return outputs
 
-print(f"max f/c = {max_p} flops / cycle at n = {max_n} with {max_k} accumulators")
 
-# Set font
-plt.rcParams["font.family"] = "Gill Sans"
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-n", dest="max_n", default=16)
+    args, impl_names = parser.parse_known_args()
 
-# Init (sub)graph
-ax = plt.subplot()
-ax.set_facecolor((0.9, 0.9, 0.9))
-ax.spines["top"].set_visible(False)
-ax.spines["left"].set_visible(False)
-ax.spines["right"].set_visible(False)
+    if len(impl_names) < 1:
+        print("usage: performance.py [-n <max_n>] <impl_names...>")
+        exit(1)
 
-# Set labels
-ax.xaxis.label.set(text="Input Size")
-ax.yaxis.label.set(
-    text="Apple M4 (10 cores) @ 4.4 GHz; compiled with clang-1600.0.26.6\nPerformance (F/C)",
-    rotation="horizontal",
-    ha="left",
-)
-ax.yaxis.set_label_coords(-0.065, 1.0)
+    max_n = int(args.max_n)
 
-# Set ticks & horizontal lines
-ax.set_xscale("log", base=2)
-ax.xaxis.set_ticks(n)
-ax.yaxis.set_ticks(y_ticks)
+    # Set font
+    # plt.rcParams["font.family"] = "Gill Sans"
+    plt.rcParams["font.family"] = "Ubuntu Mono"
 
-for y_tick in y_ticks:
-    ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=0.5)
+    # Init (sub)graph
+    ax = plt.subplot()
+    ax.set_facecolor((0.9, 0.9, 0.9))
+    ax.spines["top"].set_visible(False)
+    ax.spines["left"].set_visible(False)
+    ax.spines["right"].set_visible(False)
 
-# Theoretical Upperbound
-ax.axhline(y=0.75, c="black", ls="--", lw=0.8)
-ax.annotate(
-    "Theoretical Upper Bound",
-    xy=(n[5], 0.75),
-    xytext=(n[5], 0.75 - 0.25),
-    ha="left",
-    color="black",
-)
-
-# Plot graph
-ax.plot(n, base_arr, c="darkblue", ls="solid", marker="o")
-ax.annotate(
-    "Baseline",
-    xy=(n[5], base_arr[-1]),
-    xytext=(n[5], base_arr[-1] + 0.15),
-    ha="left",
-    color="darkblue",
-)
-
-colors = {}
-colors[2] = (0.3, 0.3, 0.3)
-colors[4] = (0.3, 0.3, 0.3)
-colors[8] = "darkred"
-for x in acc:
-    ax.plot(n, opt_arr[x], c=colors[x], ls="solid", marker="o")
-    ax.annotate(
-        f"{x} Accumulators",
-        xy=(n[5], opt_arr[x][6]),
-        xytext=(n[5], opt_arr[x][6] + 0.15),
-        color=colors[x],
+    # Set labels
+    ax.xaxis.label.set(text="Input Size")
+    ax.yaxis.label.set(
+        text="Performance (ops/cycle)",
+        # text="Apple M4 (10 cores) @ 4.4 GHz; compiled with clang-1600.0.26.6\nPerformance (F/C)",
+        rotation="horizontal",
         ha="left",
     )
+    ax.yaxis.set_label_coords(-0.065, 1.0)
 
-# Save plot
-plt.savefig("performance_plot.png", format="png", dpi=1200, bbox_inches="tight", pad_inches=0.2)
-plt.show()
+    # Set ticks & horizontal lines
+    # ax.set_xscale("log", base=2)
+    inputs = [x for x in range(2, max_n + 1)]
+    y_ticks = [0.25 * x for x in range(0, 9)]
+    ax.xaxis.set_ticks(inputs)
+    ax.yaxis.set_ticks(y_ticks)
+    ax.tick_params(axis="x", labelsize=8)
+    ax.tick_params(axis="y", labelsize=8)
+
+    for y_tick in y_ticks:
+        ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=0.5)
+
+    # Plot each implementation
+    i = 0  # Consider hardcoding colormaps (since you already know then names)
+    colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
+    for impl in impl_names:
+        outputs = get_perf(impl, inputs)
+        ax.plot(inputs, outputs, c=colors[i], ls="solid", marker="o", markersize=3)
+        ax.annotate(
+            impl,
+            xy=(inputs[5], outputs[-1]),
+            xytext=(inputs[5], outputs[-1] + 0.15),
+            ha="left",
+            color=colors[i],
+        )
+        i += 1
+
+    # Save plot
+    plt.savefig(
+        "performance_plot.png",
+        format="png",
+        dpi=600,
+        bbox_inches="tight",
+        pad_inches=0.2,
+    )
+    plt.show()
