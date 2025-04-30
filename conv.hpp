@@ -1,9 +1,12 @@
-/// A common header file for the interfaces that convert the input for and output of our
-/// implementations to a unified format.
+/// A common header file for the interfaces that convert the input for and
+/// output of our implementations to a unified format.
 
+// #include "tsc_x86.h"
 #include <chrono>
 #include <cstdint>
 #include <vector>
+
+#define myInt64 unsigned long long
 
 /// Unified representation of an implicant.
 struct uni_implicant {
@@ -20,10 +23,15 @@ struct run_result {
   std::vector<uni_implicant> implicants;
 
   /// Time that the implementation under test took to run
-  /// (does not include time spent converting to/from the data format used by the implemntation under test)
+  /// (does not include time spent converting to/from the data format used by
+  /// the implemntation under test)
   std::chrono::nanoseconds time_taken;
+
+  /// Num cycles that the implementation took (via tsc timing)
+  /// NOTE: works only with x86 CPUs
+  myInt64 cycles_taken;
 };
 
-/// A unified endpoint for calling the (optimized) implementation that the current binary
-/// has been linked with
-run_result run_solve(size_t n, const std::vector<bool>& f);
+/// A unified endpoint for calling the (optimized) implementation that the
+/// current binary has been linked with
+run_result run_solve(size_t n, const std::vector<bool> &f);

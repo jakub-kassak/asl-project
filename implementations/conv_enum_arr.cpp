@@ -16,7 +16,6 @@ run_result run_solve(const size_t n, const std::vector<bool> &f) {
   bool *f_conv = new bool[c];
   std::copy(f.begin(), f.end(), f_conv);
 
-  // [TODO]: finish the implementation
   myInt64 start, end;
   const auto time_start = std::chrono::high_resolution_clock::now();
 
@@ -44,5 +43,7 @@ run_result run_solve(const size_t n, const std::vector<bool> &f) {
 
   free(result.implicants);
 
-  return {.implicants = implicants, .time_taken = time_end - time_start};
+  return {.implicants = implicants,
+          .time_taken = time_end - time_start,
+          .cycles_taken = end};
 }

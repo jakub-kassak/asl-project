@@ -1,19 +1,17 @@
 #include <iostream>
 #include <vector>
 
-#include "generator.hpp"
 #include "conv.hpp"
+#include "generator.hpp"
 
 #include "cost.h"
 
-operations global_operations = {
-  .algo = 0,
-  .support = 0
-};
+operations global_operations = {.algo = 0, .support = 0};
 
 int main(int argc, char **argv) {
   if (argc < 3) {
-    std::cout << "Usage: " << argv[0] << " <number-of-variables> <input-seed> [density (double)]\n";
+    std::cout << "Usage: " << argv[0]
+              << " <number-of-variables> <input-seed> [density (double)]\n";
     return EXIT_FAILURE;
   }
 
@@ -23,19 +21,24 @@ int main(int argc, char **argv) {
 
   const std::vector<bool> f = generate_random_input(n, seed, density);
 
-
   if (COST_ACTIVE) {
     global_operations.algo = 0;
     global_operations.support = 0;
   }
 
-  const auto sol_time = run_solve(n, f).time_taken;
+  const auto run_instance = run_solve(n, f);
+
+  std::cout << "Took: " << run_instance.cycles_taken << " cycles" << std::endl;
 
   if (COST_ACTIVE) {
     std::cout << "Algo Operations: " << global_operations.algo << std::endl;
-    std::cout << "Support Operations: " << global_operations.support << std::endl;
-  }
-  else {
-    std::cout << sol_time << std::endl;
+    std::cout << "Support Operations: " << global_operations.support
+              << std::endl;
+  } else {
+    std::cout << "Took: "
+              << std::chrono::duration_cast<std::chrono::nanoseconds>(
+                     run_instance.time_taken)
+                     .count()
+              << " nanoseconds" << std::endl;
   }
 }
