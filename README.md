@@ -5,6 +5,7 @@ In this project we optimize the procedure of reducing the minterms (The set of a
  ## Compiling the Project
 We have a `nix-shell` that sets the environment up to compile the project. Then we can use the `Makefile` to compile the project for us.
 
+OUTDATED!!
 - `make main` to create the executable as `build/main`.
 - `make build/main_[DIM]` to create the executable as `build/main_[DIM]` which is optimized for the given variable count (DIM).
 - `make run arg=[arg]` runs the executable in `build/main arg`
@@ -12,12 +13,18 @@ We have a `nix-shell` that sets the environment up to compile the project. Then 
 
 
 ## Using the binary
+OUTDATED!!
 With `build/main [input file]` we can run the binary on some input file. This can also be achieved by runnint `make run arg=[input file]`.
 
 ## Benchmarks
-TODO
+
+### Cost Analysis
+We can count algorithm operations for any execution by including `cost.h` and then where applicable add `ALGO_OP(count)`.
+Using `compile_cost.sh <name>` we can then compile a binary that does cost counting and execute it with `./cost_<name> <n> <seed> [density]`.
+If we also want to count the operations we perform around the algorithm to make it executable we can add `SUPPORT_OP(count)`.
 
 ## Testing
+OUTDATED!!
 Currently we only have a testing prototype. To use it:
 
 ```bash
