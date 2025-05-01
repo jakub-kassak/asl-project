@@ -43,9 +43,9 @@ if __name__ == "__main__":
     ax.set_yscale("log", base=2)
 
     x_ticks = [2**x for x in range(-4, 9)]
-    # x_ticks.insert(0, 0.1)
+    # x_ticks.insert(0, 0.05)
     y_ticks = [2**x for x in range(-8, 5)]
-    # y_ticks.insert(0, 0.1)
+    # y_ticks.insert(0, 0.075)
 
     # Set ticks & grids
     ax.xaxis.set_ticks(x_ticks)
@@ -85,10 +85,11 @@ if __name__ == "__main__":
     # scalar perf bound
     ax.axhline(y=4, lw=0.75, c="#666", ls="--")
     ax.annotate(
-        xy=(x_ticks[0], 4 - 0.2),
+        xy=(x_ticks[0], 4 + 0.2),
         text=r"$\pi$: 4 ops/cycle",
         size=6,
-        va="top",
+        ha="left",
+        va="bottom",
         c="#666",
     )
 
@@ -96,7 +97,7 @@ if __name__ == "__main__":
     beta = 14.7368
     p0 = (0, 0)
     p1 = (1, beta)
-    angle_data = np.rad2deg(np.arctan2(p1[1] - p0[0], p1[0] - p0[0]))
+    angle_data = np.degrees(np.arctan2(p1[1] - p0[0], p1[0] - p0[0]))
     angle = ax.transData.transform_angles(
         np.array((angle_data,)),
         np.array([x_ticks[0], x_ticks[0] * beta]).reshape((1, 2)),
@@ -104,11 +105,12 @@ if __name__ == "__main__":
     ax.axline(xy1=p0, xy2=p1, lw=0.75, c="#666", ls="--")
     ax.annotate(
         xy=(x_ticks[0], x_ticks[0] * beta),
-        xytext=(x_ticks[0], x_ticks[0] * beta),
-        text=r"$P \leq \beta I$",
+        xytext=(x_ticks[0], 1),
+        text=r"$\pi_{membw}$: $P \leq \beta I$",
         size=6,
+        ha="left",
         va="bottom",
-        # transform_rotates_text=True,
+        c="#666",
         textcoords="offset points",
         rotation=angle,
         rotation_mode="anchor",
@@ -134,13 +136,21 @@ if __name__ == "__main__":
         )
         ax.annotate(
             xy=(
-                (intensities[-1] + intensities[-1] * 0.25, performances[-1])
+                (
+                    intensities[-1],
+                    performances[-1] - performances[-1] * 0.3,
+                )
                 if impl != "u64_lattice"
-                else ((intensities[0], performances[0] - performances[0] * 0.3))
+                else (
+                    (
+                        intensities[0],
+                        performances[0] - performances[0] * 0.3,
+                    )
+                )
             ),
             text=impl,
             size=7,
-            ha="left",
+            ha=("right" if impl != "u64_lattice" else "left"),
             va="top",
             c=colors[i],
         )
