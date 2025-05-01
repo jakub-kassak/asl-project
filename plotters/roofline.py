@@ -1,8 +1,20 @@
 import matplotlib.pyplot as plt
 import numpy as np
+import argparse
+import performance
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-n", dest="max_n", default=16)
+    args, impl_names = parser.parse_known_args()
+
+    if len(impl_names) < 1:
+        print("usage: performance.py [-n <max_n>] <impl_names...>")
+        exit(1)
+
+    max_n = int(args.max_n)
+
     # Init plots
     # [INFO]: make sure font is installed
     plt.rcParams["font.family"] = "Ubuntu Mono"
@@ -14,7 +26,7 @@ if __name__ == "__main__":
     ax.spines["right"].set_visible(False)
 
     # Set labels
-    ax.xaxis.label.set(text="I(n) [flops / bytes]")
+    ax.xaxis.label.set(text="I(n) [ops / bytes]")
     ax.yaxis.label.set(
         text="P(n) [bytes / cycle]",
         rotation="horizontal",
@@ -26,10 +38,10 @@ if __name__ == "__main__":
     ax.set_xscale("log", base=2)
     ax.set_yscale("log", base=2)
 
-    x_ticks = [2**x for x in range(-2, 6)]
-    x_ticks.insert(0, 0.1)
-    y_ticks = [2**x for x in range(-1, 6)]
-    y_ticks.insert(0, 0.1)
+    x_ticks = [2**x for x in range(-4, 10)]
+    # x_ticks.insert(0, 0.1)
+    y_ticks = [2**x for x in range(-8, 6)]
+    # y_ticks.insert(0, 0.1)
 
     # Set ticks & grids
     ax.xaxis.set_ticks(x_ticks)
@@ -98,119 +110,33 @@ if __name__ == "__main__":
         rotation_mode="anchor",
     )
 
-    # comp2 (c, d)
-    ax.plot(
-        1 / 6, 3.2 / 6, color="darkgreen", marker="o", markersize=3, mfc="none", mew=1
-    )
-    ax.plot(
-        1 / 6, 3.2 / 6, color="darkgreen", marker="s", markersize=3, mfc="none", mew=1
-    )
-    ax.annotate(
-        xy=(1 / 6, 3.2 / 6 - 0.05),
-        text="comp2 (scalar & vector)",
-        size=6,
-        va="top",
-        c="darkgreen",
-    )
-
-    # non-vector (comp1)
-    inputs = [5, 20, 40]
-    ax.plot(
-        [4 * n / 33 for n in inputs],
-        [min(4, 12.8 * n / 33) for n in inputs],
-        c="darkblue",
-        ls="-",
-        lw=1,
-        marker="o",
-        ms=3,
-        mew=1,
-    )
-    ax.annotate(
-        xy=(5, 4 - 0.2),
-        text=f"comp1 (scalar)",
-        size=6,
-        va="top",
-        c="darkblue",
-    )
-    ax.annotate(
-        xy=(20 / 33, 12.8 * 5 / 33),
-        xytext=(20 / 33, 12.8 * 5 / 33 + 0.1),
-        text="5",
-        size=5,
-        va="bottom",
-        ha="center",
-        # arrowprops=dict(arrowstyle="-", shrinkA=0, shrinkB=0),
-        c="black",
-    )
-    ax.annotate(
-        xy=(4 * 20 / 33, 4),
-        xytext=(4 * 20 / 33, 4 + 0.2),
-        text="20",
-        size=5,
-        va="bottom",
-        ha="center",
-        # arrowprops=dict(arrowstyle="-", shrinkA=0, shrinkB=0),
-        c="black",
-    )
-    ax.annotate(
-        xy=(4 * 40 / 33, 4),
-        xytext=(4 * 40 / 33, 4 + 0.2),
-        text="40",
-        size=5,
-        va="bottom",
-        ha="center",
-        # arrowprops=dict(arrowstyle="-", shrinkA=0, shrinkB=0),
-        c="black",
-    )
-
-    # vector (comp1)
-    ax.plot(
-        [4 * n / 33 for n in inputs],
-        [min(16, 12.8 * n / 33) for n in inputs],
-        color="indigo",
-        ls="-",
-        lw=1,
-        marker="o",
-        ms=3,
-        mew=1,
-    )
-    ax.annotate(
-        xy=(5, 16 - 1),
-        text=f"comp1 (vector)",
-        size=6,
-        va="top",
-        c="indigo",
-    )
-    ax.annotate(
-        xy=(4 * 40 / 33, 16),
-        xytext=(4 * 40 / 33, 16 + 0.5),
-        text="40",
-        size=5,
-        va="bottom",
-        ha="center",
-        # arrowprops=dict(arrowstyle="-", shrinkA=0, shrinkB=0),
-        c="black",
-    )
-    ax.annotate(
-        xy=(4 * 20 / 33, 12.8 * 20 / 33),
-        xytext=(4 * 20 / 33, 12.8 * 20 / 33 + 0.5),
-        text="20",
-        size=5,
-        va="bottom",
-        ha="center",
-        # arrowprops=dict(arrowstyle="-", shrinkA=0, shrinkB=0),
-        c="black",
-    )
-
-    # (f)
-    ax.plot(19 / 32, 1.9, color="darkred", marker="*", markersize=3.5)
-    ax.annotate(
-        xy=(19 / 32, 1.9 - 0.1),
-        text="(f) optimized comp3 [n = 50]",
-        size=6,
-        va="top",
-        c="darkred",
-    )
+    inputs = [x for x in range(2, max_n + 1)]
+    colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
+    i = 0
+    for impl in impl_names:
+        outputs = performance.get_perf(impl, inputs)
+        performances = [x[0] / x[1] for x in outputs]
+        intensities = [
+            outputs[i][0] / (3 ** (inputs[i]) * 8) for i in range(len(outputs))
+        ]
+        # [TODO]: replace inputs with I(n) -> seems to be 3^n?
+        ax.plot(
+            intensities,
+            performances,
+            color=colors[i],
+            marker="o",
+            markersize=3,
+            # mfc="none",
+            mew=1,
+        )
+        ax.annotate(
+            xy=(intensities[-1], performances[-1]),
+            text=impl,
+            size=6,
+            va="top",
+            c=colors[i],
+        )
+        i += 1
 
     plt.savefig(
         "roofline_plot.png", format="png", dpi=1200, bbox_inches="tight", pad_inches=0.2

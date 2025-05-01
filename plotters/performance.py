@@ -4,7 +4,7 @@ import secrets
 import argparse
 
 
-def get_perf(impl_name: str, inputs: list[int]):
+def get_perf(impl_name: str, inputs: list[int]) -> list[tuple[int, int]]:
     # [TODO]: consider running multiple times and get median
     outputs = []
     for n in inputs:
@@ -33,7 +33,7 @@ def get_perf(impl_name: str, inputs: list[int]):
             exit(1)
         cycles = int(stdout.decode("utf-8").split("\n")[:-1][0])
 
-        outputs.append(ops / cycles)
+        outputs.append((ops, cycles))
 
     return outputs
 
@@ -87,11 +87,12 @@ if __name__ == "__main__":
     colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
     for impl in impl_names:
         outputs = get_perf(impl, inputs)
-        ax.plot(inputs, outputs, c=colors[i], ls="solid", marker="o", markersize=3)
+        performances = [x[0] / x[1] for x in outputs]
+        ax.plot(inputs, performances, c=colors[i], ls="solid", marker="o", markersize=3)
         ax.annotate(
             impl,
-            xy=(inputs[5], outputs[-1]),
-            xytext=(inputs[5], outputs[-1] + 0.15),
+            xy=(inputs[5], performances[-1]),
+            xytext=(inputs[5], performances[-1] + 0.15),
             ha="left",
             color=colors[i],
         )
