@@ -26,10 +26,10 @@ The tl;dr is that you run the binaries built by the makefile in `build/`. Some o
 ### Cost Analysis
 
 We can count algorithm operations for any execution by including `cost.h` and then where applicable add `ALGO_OP(count)`.
-Using `compile_cost.sh <name>` we can then compile a binary that does cost counting and execute it with `./cost_<name> <n> <seed> [density]`.
+The `cost_<solver_name>` targets produce binaries that do the cost counting. One can execute them with `./cost_<solver_name> <n> <seed> [density]`.
 If we also want to count the operations we perform around the algorithm to make it executable we can add `SUPPORT_OP(count)`.
 
-For example, `./compile_cost.sh u64` would generate a binary `cost_u64` in the root directory of the repository.
+For example, `make cost_u64` (in the `build/` directory) compiles a binary `cost_u64`.
 
 ## Testing
 
