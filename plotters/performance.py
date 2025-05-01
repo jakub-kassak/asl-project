@@ -63,24 +63,37 @@ if __name__ == "__main__":
     # Set labels
     ax.xaxis.label.set(text="Input Size")
     ax.yaxis.label.set(
-        text="Performance (ops/cycle)",
+        # text="Performance (ops/cycle)",
         # text="Apple M4 (10 cores) @ 4.4 GHz; compiled with clang-1600.0.26.6\nPerformance (F/C)",
+        text="Ryzen 7600 @ 3.8 GHz; compiled with gcc 13.3.0\nPerformance (Ops/Cycle)",
         rotation="horizontal",
         ha="left",
+        size=8,
     )
-    ax.yaxis.set_label_coords(-0.065, 1.0)
+    ax.yaxis.set_label_coords(-0.05, 1.0)
 
     # Set ticks & horizontal lines
     # ax.set_xscale("log", base=2)
     inputs = [x for x in range(2, max_n + 1)]
-    y_ticks = [0.25 * x for x in range(0, 9)]
+    y_ticks = [0.5 * x for x in range(0, 9)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
-    ax.tick_params(axis="x", labelsize=8)
-    ax.tick_params(axis="y", labelsize=8)
+    ax.tick_params(axis="x", labelsize=6)
+    ax.tick_params(axis="y", labelsize=6)
 
     for y_tick in y_ticks:
         ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=0.5)
+
+    # Plot theoretical upper bound
+    ax.axhline(y=4, color="#666", linestyle="--", linewidth=0.75)
+    ax.annotate(
+        "Theoretical Upper Bound (4 O/C)",
+        xy=(inputs[-1], 4 - 0.05),
+        va="top",
+        ha="right",
+        color="#666",
+        size=6,
+    )
 
     # Plot each implementation
     i = 0  # Consider hardcoding colormaps (since you already know then names)
@@ -91,10 +104,15 @@ if __name__ == "__main__":
         ax.plot(inputs, performances, c=colors[i], ls="solid", marker="o", markersize=3)
         ax.annotate(
             impl,
-            xy=(inputs[5], performances[-1]),
-            xytext=(inputs[5], performances[-1] + 0.15),
-            ha="left",
+            xy=(inputs[-1], performances[-1]),
+            xytext=(
+                inputs[-1],
+                performances[-1] + (0.175 if impl != "u64_lattice" else -0.075),
+            ),
+            va="top",
+            ha="right",
             color=colors[i],
+            size=6,
         )
         i += 1
 
