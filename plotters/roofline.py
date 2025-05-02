@@ -218,7 +218,6 @@ if __name__ == "__main__":
             va="top",
             c=colors[i],
         )
-
         # for j in range(len(inputs)):
         for j in [0, len(inputs) - 1]:
             ax.annotate(
