@@ -18,8 +18,8 @@ MAKEFILE_PATH = "build/Makefile"
 # For each tuple, there is a file solver_${solver_name}.c that should be
 # used with conv_${conv_name}.cpp
 def find_solvers(impl_dir):
-    solver_filename_regex = re.compile(r"^solver_(?P<solver>\w+)\.c$")
-    include_directive_regex = re.compile(r'#include\s+"solver_(?P<conv>\w+)\.h"')
+    solver_filename_regex = re.compile(r"^solver_(?P<solver>\w+)\.(?P<extension>c(pp)?)$")
+    include_directive_regex = re.compile(r'#include\s+"solver_(?P<conv>\w+)\.h(pp)?"')
     solvers = []
     for fname in os.listdir(impl_dir):
         m = solver_filename_regex.match(fname)
@@ -27,6 +27,7 @@ def find_solvers(impl_dir):
             continue
         solver = m.group("solver")
         conv = None
+        extension = m.group('extension')
         path = os.path.join(impl_dir, fname)
         with open(path, "r") as f:
             for line in f:
@@ -35,7 +36,7 @@ def find_solvers(impl_dir):
                     conv = im.group("conv")
                     break
         if conv:
-            solvers.append((solver, conv))
+            solvers.append((solver, conv, extension))
         else:
             sys.stderr.write(f"Warning: no recognizable #include in {fname}\n")
     return solvers
@@ -71,7 +72,7 @@ def write_makefile(solvers, impl_dir, src_dir, makefile_path):
         mkf.write(".PHONY: all clean\n\n")
 
         targets = []
-        for s, _ in solvers:
+        for s, _, _ in solvers:
             targets += [f"correctness_{s}", f"timing_{s}", f"cost_{s}"]
         mkf.write(f"all: {' '.join(targets)}\n\n")
 
@@ -103,12 +104,13 @@ def write_makefile(solvers, impl_dir, src_dir, makefile_path):
         mkf.write(
             "# ========================================================================\n"
         )
-        for solver, _ in solvers:
-            src = os.path.join(rel_impl, f"solver_{solver}.c")
+        for solver, _, extension in solvers:
+            src = os.path.join(rel_impl, f"solver_{solver}.{extension}")
+            compiler = "$(CXX)" if extension == "cpp" else "$(CC)"
             mkf.write(f"solver_{solver}.o: {src}\n")
-            mkf.write(f"\t$(CC) $(CFLAGS) $< -c -o $@\n")
+            mkf.write(f"\t{compiler} $(CFLAGS) $< -c -o $@\n")
             mkf.write(f"cost_solver_{solver}.o: {src}\n")
-            mkf.write(f"\t$(CC) $(CFLAGS) $(COST_FLAGS) $< -c -o $@\n")
+            mkf.write(f"\t{compiler} $(CFLAGS) $(COST_FLAGS) $< -c -o $@\n")
 
         mkf.write(
             "# ========================================================================\n"
@@ -117,7 +119,7 @@ def write_makefile(solvers, impl_dir, src_dir, makefile_path):
         mkf.write(
             "# ========================================================================\n"
         )
-        for solver, conv in solvers:
+        for solver, conv, _ in solvers:
             conv_src = os.path.join(rel_impl, f"conv_{conv}.cpp")
             mkf.write(
                 f"correctness_{solver}: $(CORR_OBJ) $(GEN_OBJ) solver_{solver}.o {conv_src}\n"
@@ -133,7 +135,7 @@ def write_makefile(solvers, impl_dir, src_dir, makefile_path):
         mkf.write(
             "# ========================================================================\n"
         )
-        for solver, conv in solvers:
+        for solver, conv, _ in solvers:
             conv_src = os.path.join(rel_impl, f"conv_{conv}.cpp")
             mkf.write(
                 f"timing_{solver}: $(TIME_MEAS_OBJ) $(GEN_OBJ) solver_{solver}.o {conv_src}\n"
@@ -149,7 +151,7 @@ def write_makefile(solvers, impl_dir, src_dir, makefile_path):
         mkf.write(
             "# ========================================================================\n"
         )
-        for solver, conv in solvers:
+        for solver, conv, _ in solvers:
             conv_src = os.path.join(rel_impl, f"conv_{conv}.cpp")
             mkf.write(
                 f"cost_{solver}: $(COST_MEAS_OBJ) $(GEN_OBJ) cost_solver_{solver}.o {conv_src}\n"
@@ -165,8 +167,8 @@ def write_makefile(solvers, impl_dir, src_dir, makefile_path):
         mkf.write(
             "# ------------------------------------------------------------------------\n"
         )
-        all_objs = [f"solver_{s}.o" for s, _ in solvers] + [
-            f"cost_solver_{s}.o" for s, _ in solvers
+        all_objs = [f"solver_{s}.o" for s, _,_ in solvers] + [
+            f"cost_solver_{s}.o" for s, _,_ in solvers
         ]
         mkf.write("clean:\n")
         mkf.write(
