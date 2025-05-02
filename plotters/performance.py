@@ -10,7 +10,7 @@ def get_perf(impl_name: str, inputs: list[int]) -> list[tuple[int, int]]:
     for n in inputs:
         seed = secrets.randbelow(1_000_000)
         p = Popen(
-            [f"./cost_{impl_name}", str(n), str(seed)],
+            [f"./cost_{impl_name}", f"-s {seed}", str(n)],
             stdout=PIPE,
             stderr=PIPE,
         )
@@ -22,7 +22,7 @@ def get_perf(impl_name: str, inputs: list[int]) -> list[tuple[int, int]]:
         ops = int(stdout.decode("utf-8").split("\n")[:-1][1])
 
         p = Popen(
-            [f"./cycle_{impl_name}", str(n), str(seed)],
+            [f"./cycle_{impl_name}", f"-s {seed}", str(n)],
             stdout=PIPE,
             stderr=PIPE,
         )
@@ -61,7 +61,7 @@ if __name__ == "__main__":
     ax.spines["right"].set_visible(False)
 
     # Set labels
-    ax.xaxis.label.set(text="Input Size")
+    ax.xaxis.label.set(text="Input Size (n)")
     ax.yaxis.label.set(
         # text="Performance (ops/cycle)",
         # text="Apple M4 (10 cores) @ 4.4 GHz; compiled with clang-1600.0.26.6\nPerformance (F/C)",
@@ -87,10 +87,10 @@ if __name__ == "__main__":
     # Plot theoretical upper bound
     ax.axhline(y=4, color="#666", linestyle="--", linewidth=0.75)
     ax.annotate(
-        "Theoretical Upper Bound (4 O/C)",
-        xy=(inputs[-1], 4 - 0.05),
-        va="top",
+        "Theoretical Upper Bound (4 Ops/Cycles)",
+        xy=(20, 4 - 0.05),
         ha="right",
+        va="top",
         color="#666",
         size=6,
     )
@@ -98,9 +98,72 @@ if __name__ == "__main__":
     # Plot each implementation
     i = 0  # Consider hardcoding colormaps (since you already know then names)
     colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
+    outputs = {}
+    outputs["enum_arr"] = [
+        (19, 3420),
+        (22, 2128),
+        (658, 11286),
+        (1442, 15048),
+        (9155, 61788),
+        (71278, 340024),
+        (378522, 1296370),
+        (2174327, 6960080),
+        (11600104, 36046002),
+        (56626960, 193604718),
+        (336410248, 1413568422),
+        (1661915272, 8129697730),
+        (7316837670, 39406200941),
+        (37612844432, 206727223078),
+        (187133552025, 1048989471420),
+        (885030333157, 5523640032589),
+    ]
+    outputs["u64"] = [
+        (33, 1786),
+        (27, 1482),
+        (647, 5244),
+        (1176, 6232),
+        (6492, 19342),
+        (50175, 87780),
+        (266393, 316578),
+        (1502530, 1367240),
+        (7907335, 6295270),
+        (37931631, 28607502),
+        (231741722, 171990736),
+        (1141185550, 927294772),
+        (4892335350, 3830036114),
+        (25027846493, 21088711192),
+        (124265157982, 101064839633),
+        (580119702763, 453772760186),
+        (3082772021851, 2523993571024),
+        (13488803286230, 10352680629985),
+        (63533529184040, 50574664215789),
+    ]
+    outputs["u64_lattice"] = [
+        (146, 2774),
+        (628, 3838),
+        (2278, 8892),
+        (8214, 17404),
+        (28946, 42674),
+        (103193, 134634),
+        (361748, 409944),
+        (1266349, 1379514),
+        (4384348, 4698434),
+        (15039326, 15726680),
+        (51322491, 52532948),
+        (173605904, 177119634),
+        (583246568, 614617283),
+        (1948833653, 2035232496),
+        (6474833497, 6615550188),
+        (21400518333, 23535582717),
+        (70409503982, 82511609018),
+        (230656569645, 252627686988),
+        (752680354450, 836856388330),
+    ]
     for impl in impl_names:
-        outputs = get_perf(impl, inputs)
-        performances = [x[0] / x[1] for x in outputs]
+        # outputs = get_perf(impl, inputs)
+        inputs = [x for x in range(2, len(outputs[impl]) + 2)]
+        performances = [x[0] / x[1] for x in outputs[impl]]
+        # performances = [x[0] / x[1] for x in outputs]
         ax.plot(inputs, performances, c=colors[i], ls="solid", marker="o", markersize=3)
         ax.annotate(
             impl,
