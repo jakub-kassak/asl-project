@@ -1,4 +1,4 @@
-#include "solver_u64.h"
+#include "../header/solver_u64.h"
 #include "../cost.h"
 
 typedef result_t term_set_t;

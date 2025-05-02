@@ -2,7 +2,7 @@
 #include "../tsc_x86.h"
 #include <cassert>
 #include <chrono>
-#include "solver_base.hpp"
+#include "../header/solver_base.hpp"
 
 
 std::pair<uint64_t, uint64_t> unrho(uint64_t x, int n) {

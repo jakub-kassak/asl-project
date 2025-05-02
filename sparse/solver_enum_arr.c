@@ -1,4 +1,4 @@
-#include "solver_enum_arr.h"
+#include "../header/solver_enum_arr.h"
 #include "../cost.h"
 
 static bool check_dashes_align(const size_t n, const implicant_t m1, const implicant_t m2) {

@@ -2,7 +2,7 @@
 // Original source code: https://github.com/hellman/Quine-McCluskey/
 
 #include <assert.h>
-#include "solver_base.hpp"
+#include "../header/solver_base.hpp"
 
 using namespace std;
 
