@@ -1,0 +1,49 @@
+#include "../conv.hpp"
+#include "../tsc_x86.h"
+#include <cassert>
+#include <chrono>
+
+extern "C" {
+#include "solver_enum_arr.h"
+}
+
+run_result run_solve(const size_t n, const std::vector<bool> &f) {
+  assert(n <= 8 * sizeof(uint64_t));
+
+  const size_t c = 1 << n;
+  assert(f.size() == c);
+
+  bool *f_conv = new bool[c];
+  std::copy(f.begin(), f.end(), f_conv);
+
+  myInt64 start, end;
+  const auto time_start = std::chrono::high_resolution_clock::now();
+
+  start = start_tsc();
+  const result_t result = solve(n, f_conv);
+  end = stop_tsc(start);
+
+  const auto time_end = std::chrono::high_resolution_clock::now();
+
+  delete[] f_conv;
+
+  std::vector<uni_implicant> implicants(result.count);
+
+  for (size_t i = 0; i < result.count; i++) {
+    const implicant_t implicant = result.implicants[i];
+    uint64_t vars = 0;
+    uint64_t dashes = 0;
+    for (size_t j = 0; j < n; j++) {
+      vars |= (uint64_t)(implicant[j] == One) << j;
+      dashes |= (uint64_t)(implicant[j] == Dash) << j;
+    }
+    free(implicant);
+    implicants[i] = {.vars = vars, .dashes = dashes};
+  }
+
+  free(result.implicants);
+
+  return {.implicants = implicants,
+          .time_taken = time_end - time_start,
+          .cycles_taken = end};
+}
