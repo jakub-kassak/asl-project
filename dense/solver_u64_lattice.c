@@ -1,17 +1,10 @@
 #include "../header/solver_u64.h"
 #include "../cost.h"
 #include "../memory.h"
+#include "../utils/utils.h"
 
 typedef result_t term_set_t;
 
-size_t pow3(size_t n) {
-  ALGO_OP(n);
-  size_t res = 1;
-  while (n--) {
-    res *= 3;
-  }
-  return res;
-}
 
 size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   size_t res = 0;
