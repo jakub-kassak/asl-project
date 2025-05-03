@@ -21,7 +21,7 @@ For example, `make cost_u64` (in the `build/` directory OR add `-c build` to for
 
 ## Using the binary
 
-The tl;dr is that you run the binaries built by the makefile in `build/`. Some of them take command-line arguments. They tell you when you provide the arguments incorrectly.
+The tl;dr is that you run the binaries built by the makefile in `build/` or `build/debug` (compiled with -g -O0 flags). Some of them take command-line arguments. They tell you when you provide the arguments incorrectly.
 
 ## Benchmarks
 

@@ -5,9 +5,13 @@ from datetime import datetime
 
 from secrets import randbelow
 from subprocess import Popen, PIPE
+import os
 
 
 beta = 14.7368
+
+# plt.rcParams["font.family"] = "Gill Sans"
+plt.rcParams["font.family"] = "Ubuntu Mono"
 
 
 def get_op(impl: str, n: int, seed: int) -> int:
@@ -88,6 +92,16 @@ def get_performances(impls: str, max_n: int, seed=None) -> dict[str, list[int]]:
     return performances
 
 
+def init_plot():
+    # Init (sub)plot
+    ax = plt.subplot()
+    ax.set_facecolor((0.9, 0.9, 0.9))
+    ax.spines["top"].set_visible(False)
+    ax.spines["left"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    return ax
+
+
 def plot_runtime(ax: plt.Axes, impls: list[str], max_n: int):
     # Set labels
     ax.xaxis.label.set(text="Input Size (n)", size=8)
@@ -117,7 +131,8 @@ def plot_runtime(ax: plt.Axes, impls: list[str], max_n: int):
     all_runtimes = get_runtimes(impls, max_n)
     for impl in impls:
         runtimes = [10e-9 * x for x in all_runtimes[impl]]
-        ax.plot(inputs, runtimes, c=colors[i], ls="solid", marker="o", markersize=3)
+        ax.plot(inputs, runtimes, c=colors[i],
+                ls="solid", marker="o", markersize=3)
         ax.annotate(
             impl,
             xy=(inputs[-1], runtimes[-1]),
@@ -173,13 +188,15 @@ def plot_performance(ax: plt.Axes, impls: list[str], max_n: int):
     all_performances = get_performances(impls, max_n)
     for impl in impls:
         performances = all_performances[impl]
-        ax.plot(inputs, performances, c=colors[i], ls="solid", marker="o", markersize=3)
+        ax.plot(inputs, performances,
+                c=colors[i], ls="solid", marker="o", markersize=3)
         ax.annotate(
             impl,
             xy=(inputs[-1], performances[-1]),
             xytext=(
                 inputs[-1],
-                performances[-1] + (0.175 if impl != "u64_lattice" else -0.075),
+                performances[-1] +
+                (0.175 if impl != "u64_lattice" else -0.075),
             ),
             va="top",
             ha="right",
@@ -267,7 +284,8 @@ def plot_roofline(ax: plt.Axes, impls: list[str], max_n: int):
     for impl in impls:
         performances = all_performances[impl]
         ops = all_ops[impl]
-        intensities = [ops[i] / (3 ** (inputs[i]) * 4) for i in range(len(inputs))]
+        intensities = [ops[i] / (3 ** (inputs[i]) * 4)
+                       for i in range(len(inputs))]
         ax.plot(
             intensities,
             performances,
@@ -300,7 +318,8 @@ def plot_roofline(ax: plt.Axes, impls: list[str], max_n: int):
         for j in [0, len(inputs) - 1]:
             ax.annotate(
                 xy=(intensities[j], performances[j]),
-                xytext=(intensities[j], performances[j] - performances[j] * 0.1),
+                xytext=(intensities[j], performances[j] -
+                        performances[j] * 0.1),
                 # arrowprops=dict(arrowstyle="->"),
                 text=f"{inputs[j]}",
                 # text=f"n={inputs[j]}",
@@ -311,6 +330,18 @@ def plot_roofline(ax: plt.Axes, impls: list[str], max_n: int):
             )
 
         i += 1
+
+
+def save_plot(plot_type, curr_date):
+    plt.savefig(
+        f"out/plot_{curr_date}_{plot_type}.png",
+        format="png",
+        dpi=300,
+        bbox_inches="tight",
+        pad_inches=0.2,
+    )
+    plt.show()
+    plt.close()
 
 
 if __name__ == "__main__":
@@ -328,36 +359,25 @@ if __name__ == "__main__":
     plot_type = inputs[0]
     impls = inputs[1:]
 
-    # Set fonts
-    # [INFO]: make sure font is installed
-    # plt.rcParams["font.family"] = "Gill Sans"
-    plt.rcParams["font.family"] = "Ubuntu Mono"
-
-    # Init (sub)plot
-    ax = plt.subplot()
-    ax.set_facecolor((0.9, 0.9, 0.9))
-    ax.spines["top"].set_visible(False)
-    ax.spines["left"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-
+    os.makedirs("out", exist_ok=True)
+    curr_date = datetime.now().strftime("%m-%d_%H:%M")
     match plot_type:
+        case "all":
+            plot_runtime(init_plot(), impls, max_n)
+            save_plot("runtime", curr_date)
+            plot_performance(init_plot(), impls, max_n)
+            save_plot("performance", curr_date)
+            plot_roofline(init_plot(), impls, max_n)
+            save_plot("roofline", curr_date)
         case "runtime":
-            plot_runtime(ax, impls, max_n)
+            plot_runtime(init_plot(), impls, max_n)
+            save_plot(plot_type, curr_date)
         case "performance":
-            plot_performance(ax, impls, max_n)
+            plot_performance(init_plot(), impls, max_n)
+            save_plot(plot_type, curr_date)
         case "roofline":
-            plot_roofline(ax, impls, max_n)
+            plot_roofline(init_plot(), impls, max_n)
+            save_plot(plot_type, curr_date)
         case _:
             print("Plot type must be either 'runtime', 'performance', or 'roofline'")
             exit(1)
-
-    curr_date = datetime.now()
-
-    plt.savefig(
-        f"out/{plot_type}_plot_{curr_date}.png",
-        format="png",
-        dpi=600,
-        bbox_inches="tight",
-        pad_inches=0.2,
-    )
-    plt.show()
