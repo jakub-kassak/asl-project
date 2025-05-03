@@ -1,5 +1,10 @@
 with import <nixpkgs> {};
 gccStdenv.mkDerivation {
   name = "gcc-nix-shell";
-  buildInputs = [ gnumake criterion python314 ];
+  buildInputs = [
+    gnumake
+    python312
+    python312Packages.matplotlib
+    python312Packages.numpy
+  ];
 }
