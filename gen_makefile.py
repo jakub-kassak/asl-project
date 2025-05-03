@@ -1,13 +1,14 @@
 #!/usr/bin/env python
 
 # ========================================================================
-# Scans for all available solver implementations. For each one, produces
-# several targets with different funtionalities (measuring time, op cost,
-# correctness, ...). Puts all these targets into one generated makefile.
+# Scans for all available solver implementations in multiple directories.
+# For each solver, produces targets for correctness, timing, cost, and memory
+# analysis. Generates release builds in build/ and debug builds in build/debug/.
 # ========================================================================
 import os
 import re
 import sys
+import argparse
 
 IMPL_DIRS = ["sparse", "dense"]
 REL_HEADER_DIR = "../header/"
@@ -15,13 +16,14 @@ CONV_DIR = "conv"
 SRC_DIR = "."
 MAKEFILE_PATH = "build/Makefile"
 
+# Returns a list of tuples (impl_dir, solver_name, conv_name, extension).
 
-# Returns a list of tuples (solver_name, conv_name).
-# For each tuple, there is a file solver_${solver_name}.c that should be
-# used with conv_${conv_name}.cpp
+
 def find_solvers(impl_dirs):
-    solver_filename_regex = re.compile(r"^solver_(?P<solver>\w+)\.(?P<extension>c(pp)?)$")
-    include_directive_regex = re.compile(r'#include\s+".*solver_(?P<conv>\w+)\.h(pp)?"')
+    solver_filename_regex = re.compile(
+        r"^solver_(?P<solver>\w+)\.(?P<extension>c(pp)?)$")
+    include_directive_regex = re.compile(
+        r'#include\s+".*solver_(?P<conv>\w+)\.h(pp)?"')
     solvers = []
     for impl_dir in impl_dirs:
         for fname in os.listdir(impl_dir):
@@ -29,8 +31,8 @@ def find_solvers(impl_dirs):
             if not m:
                 continue
             solver = m.group("solver")
+            extension = m.group("extension")
             conv = None
-            extension = m.group('extension')
             path = os.path.join(impl_dir, fname)
             with open(path, "r") as f:
                 for line in f:
@@ -41,13 +43,15 @@ def find_solvers(impl_dirs):
             if conv:
                 solvers.append((impl_dir, solver, conv, extension))
             else:
-                sys.stderr.write(f"Warning: no recognizable #include in {fname}\n")
+                sys.stderr.write(
+                    f"Warning: no recognizable #include in {fname}\n")
     return solvers
 
 
 def write_makefile(solvers, conv_dir, src_dir, makefile_path):
     out_dir = os.path.dirname(os.path.abspath(makefile_path))
-    rel_impl = lambda impl_dir: os.path.relpath(os.path.abspath(impl_dir), out_dir)
+    def rel_impl(impl_dir): return os.path.relpath(
+        os.path.abspath(impl_dir), out_dir)
     rel_conv = os.path.relpath(os.path.abspath(conv_dir), out_dir)
     rel_src = os.path.relpath(os.path.abspath(src_dir), out_dir)
 
@@ -61,149 +65,113 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
             "# ========================================================================\n"
         )
         mkf.write("# AUTO-GENERATED MAKEFILE -- DO NOT EDIT DIRECTLY\n")
-        mkf.write("# Edit gen_makefile.py and re-run it to regenerate.\n")
+        mkf.write("# Edit gen_makefile.py and re-run it to regenerate.\n\n")
         mkf.write(
             "# ========================================================================\n\n"
         )
 
         mkf.write("CC = gcc\n")
         mkf.write("CXX = g++\n")
-        mkf.write("CFLAGS = -O3\n")
         mkf.write("COST_FLAGS = -DCOST_ANALYSIS\n")
         mkf.write("MMRY_FLAGS = -DMEMORY_ANALYSIS\n")
-        mkf.write("CXXFLAGS = -std=c++20\n")
         mkf.write(f"SRC_DIR := {rel_src}\n\n")
+        mkf.write(".PHONY: all all_release all_debug clean\n\n")
 
-        mkf.write(".PHONY: all clean\n\n")
+        # Directory creation for debug builds
+        mkf.write("debug:\n")
+        mkf.write("\tmkdir -p $@\n\n")
 
-        targets = []
-        for _, s, _, _ in solvers:
-            targets += [f"correctness_{s}", f"timing_{s}", f"cost_{s}"]
-        mkf.write(f"all: {' '.join(targets)}\n\n")
-
-        mkf.write(
-            "# ========================================================================\n"
-        )
-        mkf.write("# Shared C++ object files\n")
-        mkf.write(
-            "# ========================================================================\n"
-        )
-        mkf.write("GEN_OBJ := generator.o\n")
-        mkf.write("CORR_OBJ := correctness.o\n")
-        mkf.write("TIME_MEAS_OBJ := measure_time.o\n")
-        mkf.write("COST_MEAS_OBJ := measure_cost.o\n\n")
-        mkf.write("MMRY_MEAS_OBJ := measure_mmry.o\n\n")
-
-        mkf.write("$(GEN_OBJ): $(SRC_DIR)/generator.cpp\n")
-        mkf.write("\t$(CXX) $(CXXFLAGS) -c $< -o $@\n\n")
-        mkf.write("$(CORR_OBJ): $(SRC_DIR)/correctness.cpp $(GEN_OBJ)\n")
-        mkf.write("\t$(CXX) $(CXXFLAGS) -c $< -o $@\n\n")
-        mkf.write("$(TIME_MEAS_OBJ): $(SRC_DIR)/measure.cpp $(GEN_OBJ)\n")
-        mkf.write("\t$(CXX) $(CXXFLAGS) -c $< -o $@\n\n")
-        mkf.write("$(COST_MEAS_OBJ): $(SRC_DIR)/measure.cpp $(GEN_OBJ)\n")
-        mkf.write("\t$(CXX) $(CXXFLAGS) $(COST_FLAGS) -c $< -o $@\n\n")
-        mkf.write("$(MMRY_MEAS_OBJ): $(SRC_DIR)/measure.cpp $(GEN_OBJ) ../memory.h\n")
-        mkf.write("\t$(CXX) $(CXXFLAGS) $(MMRY_FLAGS) -c $< -o $@\n\n")
-
-        mkf.write(
-            "# ========================================================================\n"
-        )
-        mkf.write("# Solver object files\n")
-        mkf.write(
-            "# ========================================================================\n"
-        )
-        for impl_dir, solver, _, extension in solvers:
-            src = os.path.join(rel_impl(impl_dir), f"solver_{solver}.{extension}")
-            compiler = "$(CXX)" if extension == "cpp" else "$(CC)"
-            mkf.write(f"solver_{solver}.o: {src}\n")
-            mkf.write(f"\t{compiler} $(CFLAGS) $< -c -o $@\n")
-            mkf.write(f"cost_solver_{solver}.o: {src}\n")
-            mkf.write(f"\t{compiler} $(CFLAGS) $(COST_FLAGS) $< -c -o $@\n")
-            mkf.write(f"mmry_solver_{solver}.o: {src} ../memory.h\n")
-            mkf.write(f"\t{compiler} $(CFLAGS) $(MMRY_FLAGS) $< -c -o $@\n")
-
-        mkf.write(
-            "# ========================================================================\n"
-        )
-        mkf.write("# Correctness executables\n")
-        mkf.write(
-            "# ========================================================================\n"
-        )
-        for _, solver, conv, _ in solvers:
-            conv_src = os.path.join(rel_conv, f"conv_{conv}.cpp")
-            mkf.write(
-                f"correctness_{solver}: $(CORR_OBJ) $(GEN_OBJ) solver_{solver}.o {conv_src}\n"
-            )
-            mkf.write(
-                f"\t$(CXX) $(CXXFLAGS) $(CORR_OBJ) $(GEN_OBJ) solver_{solver}.o {conv_src} -o $@\n\n"
-            )
-
-        mkf.write(
-            "# ========================================================================\n"
-        )
-        mkf.write("# Timing executables\n")
-        mkf.write(
-            "# ========================================================================\n"
-        )
-        for _, solver, conv, _ in solvers:
-            conv_src = os.path.join(rel_conv, f"conv_{conv}.cpp")
-            mkf.write(
-                f"timing_{solver}: $(TIME_MEAS_OBJ) $(GEN_OBJ) solver_{solver}.o {conv_src}\n"
-            )
-            mkf.write(
-                f"\t$(CXX) $(CXXFLAGS) $(TIME_MEAS_OBJ) $(GEN_OBJ) solver_{solver}.o {conv_src} -o $@\n\n"
-            )
-
-        mkf.write(
-            "# ========================================================================\n"
-        )
-        mkf.write("# Cost executables\n")
-        mkf.write(
-            "# ========================================================================\n"
-        )
-        for _, solver, conv, _ in solvers:
-            conv_src = os.path.join(rel_conv, f"conv_{conv}.cpp")
-            mkf.write(
-                f"cost_{solver}: $(COST_MEAS_OBJ) $(GEN_OBJ) cost_solver_{solver}.o {conv_src}\n"
-            )
-            mkf.write(
-                f"\t$(CXX) $(CXXFLAGS) $(COST_FLAGS) $(COST_MEAS_OBJ) $(GEN_OBJ) cost_solver_{solver}.o {conv_src} -o $@\n\n"
-            )
-
-        mkf.write(
-            "# ========================================================================\n"
-        )
-        mkf.write("# Memory access executables\n")
-        mkf.write(
-            "# ========================================================================\n"
-        )
-        for _, solver, conv, _ in solvers:
-            conv_src = os.path.join(rel_conv, f"conv_{conv}.cpp")
-            mkf.write(
-                f"memory_{solver}: $(MMRY_MEAS_OBJ) $(GEN_OBJ) mmry_solver_{solver}.o {conv_src}\n"
-            )
-            mkf.write(
-                f"\t$(CXX) $(CXXFLAGS) $(MMRY_FLAGS) $(MMRY_MEAS_OBJ) $(GEN_OBJ) mmry_solver_{solver}.o {conv_src} -o $@\n\n"
-            )
-
-        mkf.write(
-            "# ------------------------------------------------------------------------\n"
-        )
-        mkf.write("# Clean\n")
-        mkf.write(
-            "# ------------------------------------------------------------------------\n"
-        )
-        all_objs = [f"solver_{s}.o" for _, s, _, _ in solvers] + [
-            f"cost_solver_{s}.o" for _, s, _, _ in solvers
-        ] + [
-            f"mmry_solver_{s}.o" for _, s, _, _ in solvers
+        # Define build configurations
+        build_types = [
+            ("release", False, "."),
+            ("debug", True, "debug")
         ]
-        mkf.write("clean:\n")
-        mkf.write(
-            f"\trm -f $(GEN_OBJ) $(CORR_OBJ) $(TIME_MEAS_OBJ) $(COST_MEAS_OBJ) $(MMRY_MEAS_OBJ) {' '.join(all_objs)} {' '.join(targets)}\n"
-        )
+        all_targets = {}
+        for config_name, is_debug, build_dir in build_types:
+            mkf.write(f"# Build configuration: {config_name}\n")
+            if is_debug:
+                cflags = "-g -O0"
+                cxxflags = "-g -O0 -std=c++20"
+            else:
+                cflags = "-O3"
+                cxxflags = "-std=c++20"
 
-    print(f"Wrote Makefile to {makefile_path} with {len(solvers)} solvers.")
+            # Shared C++ object files
+            mkf.write(f"# Shared C++ object files for {config_name}\n")
+            shared_objs = [
+                ("generator.o", ["$(SRC_DIR)/generator.cpp"]),
+                ("correctness.o", [
+                 "$(SRC_DIR)/correctness.cpp", f"{build_dir}/generator.o"]),
+                ("measure_time.o", [
+                 "$(SRC_DIR)/measure.cpp", f"{build_dir}/generator.o"]),
+                ("measure_cost.o", ["$(SRC_DIR)/measure.cpp",
+                 f"{build_dir}/generator.o"], " $(COST_FLAGS)"),
+                ("measure_mmry.o", [
+                 "$(SRC_DIR)/measure.cpp", f"{build_dir}/generator.o", "../memory.h"], " $(MMRY_FLAGS)"),
+            ]
+            for obj, deps, *extra in shared_objs:
+                dep_str = " ".join(deps)
+                extra_flags = extra[0] if extra else ""
+                order_only = f" | {build_dir}" if build_dir != "." else ""
+                mkf.write(f"{build_dir}/{obj}: {dep_str}{order_only}\n")
+                mkf.write(f"\t$(CXX) {cxxflags}{extra_flags} -c $< -o $@\n\n")
+
+            # Solver object files
+            mkf.write(f"# Solver object files for {config_name}\n")
+            for impl_dir, solver, _, extension in solvers:
+                src = os.path.join(rel_impl(impl_dir),
+                                   f"solver_{solver}.{extension}")
+                compiler = "$(CXX)" if extension == "cpp" else "$(CC)"
+                solver_objs = [
+                    (f"solver_{solver}.o", [src]),
+                    (f"cost_solver_{solver}.o", [src], " $(COST_FLAGS)"),
+                    (f"mmry_solver_{solver}.o", [
+                     src, "../memory.h"], " $(MMRY_FLAGS)"),
+                ]
+                for obj, deps, *extra in solver_objs:
+                    dep_str = " ".join(deps)
+                    extra_flags = extra[0] if extra else ""
+                    order_only = f" | {build_dir}" if build_dir != "." else ""
+                    mkf.write(f"{build_dir}/{obj}: {dep_str}{order_only}\n")
+                    mkf.write(
+                        f"\t{compiler} {cflags}{extra_flags} -c $< -o $@\n")
+
+            # Executables
+            targets = []
+            for _, solver, conv, _ in solvers:
+                conv_src = os.path.join(rel_conv, f"conv_{conv}.cpp")
+                execs = [
+                    (f"correctness_{solver}", [
+                     f"{build_dir}/correctness.o", f"{build_dir}/generator.o", f"{build_dir}/solver_{solver}.o", conv_src], ""),
+                    (f"timing_{solver}", [
+                     f"{build_dir}/measure_time.o", f"{build_dir}/generator.o", f"{build_dir}/solver_{solver}.o", conv_src], ""),
+                    (f"cost_{solver}", [f"{build_dir}/measure_cost.o", f"{build_dir}/generator.o",
+                     f"{build_dir}/cost_solver_{solver}.o", conv_src], " $(COST_FLAGS)"),
+                    (f"memory_{solver}", [f"{build_dir}/measure_mmry.o", f"{build_dir}/generator.o",
+                     f"{build_dir}/mmry_solver_{solver}.o", conv_src], " $(MMRY_FLAGS)"),
+                ]
+                for exec_name, objs, extra_flags in execs:
+                    obj_str = " ".join(objs)
+                    order_only = f" | {build_dir}" if build_dir != "." else ""
+                    target = f"{build_dir}/{exec_name}" if build_dir != "." else exec_name
+                    targets.append(target)
+                    mkf.write(f"{target}: {obj_str}{order_only}\n")
+                    mkf.write(
+                        f"\t$(CXX) {cxxflags}{extra_flags} {obj_str} -o $@\n\n")
+
+            all_targets[config_name] = targets
+            mkf.write(f"all_{config_name}: {' '.join(targets)}\n\n")
+
+        # Top-level all target
+        mkf.write("all: all_release\n\n")
+
+        # Clean target
+        mkf.write("clean:\n")
+        mkf.write("\trm -f *.o correctness_* timing_* cost_* memory_*\n")
+        mkf.write("\trm -rf debug/*\n")
+
+    print(
+        f"Wrote Makefile to {makefile_path} with {len(solvers)} solvers (release in build/ and debug in build/debug/).")
 
 
 def main():
