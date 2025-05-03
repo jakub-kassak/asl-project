@@ -4,7 +4,7 @@
 #include <chrono>
 
 extern "C" {
-#include "solver_enum_arr.h"
+#include "../header/solver_enum_arr.h"
 }
 
 run_result run_solve(const size_t n, const std::vector<bool> &f) {

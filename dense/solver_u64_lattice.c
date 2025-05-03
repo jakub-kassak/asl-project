@@ -1,5 +1,6 @@
-#include "solver_u64.h"
+#include "../header/solver_u64.h"
 #include "../cost.h"
+#include "../memory.h"
 
 typedef result_t term_set_t;
 
@@ -26,7 +27,9 @@ size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
 
 result_t solve(const size_t n, const bool *f) {
   const size_t c = pow3(n);
+  MEMORY_START("not_implicant", c);
   bool *not_implicant = (bool *)calloc(c, sizeof(bool));
+
   for (size_t v = 0; v < (1 << n); v++) {
     ALGO_OP(1);
     if (!f[v]) {
@@ -34,14 +37,22 @@ result_t solve(const size_t n, const bool *f) {
     }
   }
   for (size_t i = 0; i < n; i++) {
+    MEMORY_MARKER("n");
     for (size_t up = 0; up < (1 << (n - 1 - i)); up++) {
       const size_t up3 = idx(n, up << (i + 1), 0);
+      MEMORY_MARKER("up");
       for (size_t down = 0; down < pow3(i); down++) {
         ALGO_OP(1);
+        MEMORY_MARKER("down");
+        MEMORY_ACCESS(up3 + 2 * pow3(i) + down);
+        MEMORY_ACCESS(up3 + 1 * pow3(i) + down);
+        MEMORY_ACCESS(up3 + 0 * pow3(i) + down);
         not_implicant[up3 + 2 * pow3(i) + down] = not_implicant[up3 + 1 * pow3(i) + down] || not_implicant[up3 + 0 * pow3(i) + down];
       }
     }
   }
+  MEMORY_DONE("not_implicant");
+
   bool *not_maximal = (bool *)calloc(c, sizeof(bool));
   for (size_t i = 0; i < n; i++) {
     for (size_t up = 0; up < pow3(n - 1 - i); up++) {

@@ -1,16 +1,20 @@
-#include "solver_u32.h"
+#include "../header/solver_u64.h"
+#include "../cost.h"
 
 static bool check_dashes_align(const implicant_t m1, const implicant_t m2) {
+  ALGO_OP(1);
   return m1.dashes == m2.dashes;
 }
 
 static bool check_minterm_difference(const implicant_t m1, const implicant_t m2) {
-  const uint32_t xr = m1.vars ^ m2.vars;
+  ALGO_OP(5);
+  const uint64_t xr = m1.vars ^ m2.vars;
   return xr != 0 && (xr & (xr - 1)) == 0;
 }
 
 static implicant_t merge_minterms(const implicant_t m1, const implicant_t m2) {
-  const uint32_t xr = m1.vars ^ m2.vars;
+  ALGO_OP(4);
+  const uint64_t xr = m1.vars ^ m2.vars;
   return (implicant_t) {
     .vars = m1.vars & ~xr,
     .dashes = m1.dashes | xr
@@ -18,6 +22,7 @@ static implicant_t merge_minterms(const implicant_t m1, const implicant_t m2) {
 }
 
 static bool terms_eq(const implicant_t t1, const implicant_t t2) {
+  ALGO_OP(3);
   return t1.vars == t2.vars && t1.dashes == t2.dashes;
 }
 
@@ -94,7 +99,7 @@ result_t solve(const size_t n, const bool *f) {
   }
   minterms.implicants = (implicant_t *)malloc(sizeof(implicant_t) * minterms.count);
   size_t nxt = 0;
-  for (uint32_t v = 0; v < c; v++) {
+  for (size_t v = 0; v < c; v++) {
     if (f[v]) {
       minterms.implicants[nxt] = (implicant_t){
         .vars = v,

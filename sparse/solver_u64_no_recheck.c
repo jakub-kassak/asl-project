@@ -1,4 +1,4 @@
-#include "solver_u64.h"
+#include "../header/solver_u64.h"
 
 static bool check_dashes_align(const implicant_t m1, const implicant_t m2) {
   return m1.dashes == m2.dashes;
