@@ -8,6 +8,7 @@
 #include "generator.hpp"
 
 #include "cost.h"
+#include "memory.h"
 #include <unistd.h>
 
 operations global_operations = {.algo = 0, .support = 0};
@@ -75,6 +76,8 @@ int main(int argc, char **argv) {
       cout << global_operations.algo << endl;
       cout << global_operations.support << endl;
     }
+  } else if(MEMORY_ACTIVE) {
+    cout << "Memory Tracking done." << endl;
   } else {
     if (verbose) {
       cout << "Took: " << run_instance.cycles_taken << " cycles" << endl;

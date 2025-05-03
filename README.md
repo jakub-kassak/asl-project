@@ -49,6 +49,29 @@ We can time how long (in both cycles and seconds) of any implementations via the
 
 to get both aforementioned values. In particular, the number of cycles and duration are returned in the first and second line respectively (use `-v` to print out complete information).
 
+### Memory Analysis (Creates a trace file of memory accesses)
+
+We can create memory traces of any implementation that has it added via the binary `memory_<solver_name>`. In particular, you can run
+
+```
+./memory_<solver_name> [-s <seed> | -d <density> | -v] <n>
+```
+
+To add memory tracing to an array the workflow looks as follow:
+```c
+MEMORY_START("numbers", 32); // Creates the trace file as root out/numbers.trace
+int numbers[32] = {1};
+
+for(size_t i = 0; i < 31; i++) {
+    MEMORY_MARKER("i"); // Adds a marker line we can use in analysis
+    MEMORY_ACCESS(i); // Tracks the access on the location i.
+    MEMORY_ACCESS(i+1);
+    numbers[i+1] = numbers[i] + 1;
+}
+
+MEMORY_DONE("numbers"); // Closes the file 
+```
+
 ## Plotting
 
 To generate a plot, run the following commands (after you have generated the corresponding implementation binaries):

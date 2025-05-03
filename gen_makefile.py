@@ -70,6 +70,7 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
         mkf.write("CXX = g++\n")
         mkf.write("CFLAGS = -O3\n")
         mkf.write("COST_FLAGS = -DCOST_ANALYSIS\n")
+        mkf.write("MMRY_FLAGS = -DMEMORY_ANALYSIS\n")
         mkf.write("CXXFLAGS = -std=c++20\n")
         mkf.write(f"SRC_DIR := {rel_src}\n\n")
 
@@ -91,6 +92,7 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
         mkf.write("CORR_OBJ := correctness.o\n")
         mkf.write("TIME_MEAS_OBJ := measure_time.o\n")
         mkf.write("COST_MEAS_OBJ := measure_cost.o\n\n")
+        mkf.write("MMRY_MEAS_OBJ := measure_mmry.o\n\n")
 
         mkf.write("$(GEN_OBJ): $(SRC_DIR)/generator.cpp\n")
         mkf.write("\t$(CXX) $(CXXFLAGS) -c $< -o $@\n\n")
@@ -100,6 +102,8 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
         mkf.write("\t$(CXX) $(CXXFLAGS) -c $< -o $@\n\n")
         mkf.write("$(COST_MEAS_OBJ): $(SRC_DIR)/measure.cpp $(GEN_OBJ)\n")
         mkf.write("\t$(CXX) $(CXXFLAGS) $(COST_FLAGS) -c $< -o $@\n\n")
+        mkf.write("$(MMRY_MEAS_OBJ): $(SRC_DIR)/measure.cpp $(GEN_OBJ) ../memory.h\n")
+        mkf.write("\t$(CXX) $(CXXFLAGS) $(MMRY_FLAGS) -c $< -o $@\n\n")
 
         mkf.write(
             "# ========================================================================\n"
@@ -115,6 +119,8 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
             mkf.write(f"\t{compiler} $(CFLAGS) $< -c -o $@\n")
             mkf.write(f"cost_solver_{solver}.o: {src}\n")
             mkf.write(f"\t{compiler} $(CFLAGS) $(COST_FLAGS) $< -c -o $@\n")
+            mkf.write(f"mmry_solver_{solver}.o: {src} ../memory.h\n")
+            mkf.write(f"\t{compiler} $(CFLAGS) $(MMRY_FLAGS) $< -c -o $@\n")
 
         mkf.write(
             "# ========================================================================\n"
@@ -165,6 +171,22 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
             )
 
         mkf.write(
+            "# ========================================================================\n"
+        )
+        mkf.write("# Memory access executables\n")
+        mkf.write(
+            "# ========================================================================\n"
+        )
+        for _, solver, conv, _ in solvers:
+            conv_src = os.path.join(rel_conv, f"conv_{conv}.cpp")
+            mkf.write(
+                f"memory_{solver}: $(MMRY_MEAS_OBJ) $(GEN_OBJ) mmry_solver_{solver}.o {conv_src}\n"
+            )
+            mkf.write(
+                f"\t$(CXX) $(CXXFLAGS) $(MMRY_FLAGS) $(MMRY_MEAS_OBJ) $(GEN_OBJ) mmry_solver_{solver}.o {conv_src} -o $@\n\n"
+            )
+
+        mkf.write(
             "# ------------------------------------------------------------------------\n"
         )
         mkf.write("# Clean\n")
@@ -173,10 +195,12 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
         )
         all_objs = [f"solver_{s}.o" for _, s, _, _ in solvers] + [
             f"cost_solver_{s}.o" for _, s, _, _ in solvers
+        ] + [
+            f"mmry_solver_{s}.o" for _, s, _, _ in solvers
         ]
         mkf.write("clean:\n")
         mkf.write(
-            f"\trm -f $(GEN_OBJ) $(CORR_OBJ) $(TIME_MEAS_OBJ) $(COST_MEAS_OBJ) {' '.join(all_objs)} {' '.join(targets)}\n"
+            f"\trm -f $(GEN_OBJ) $(CORR_OBJ) $(TIME_MEAS_OBJ) $(COST_MEAS_OBJ) $(MMRY_MEAS_OBJ) {' '.join(all_objs)} {' '.join(targets)}\n"
         )
 
     print(f"Wrote Makefile to {makefile_path} with {len(solvers)} solvers.")
