@@ -120,6 +120,19 @@ bool implicant_set_no_duplicates(const std::vector<uni_implicant>& s) {
   return true;
 }
 
+void print_implicant(struct uni_implicant imp, int n) {
+  for (int i = n - 1; i >= 0; --i) {
+      uint64_t mask = 1ULL << i;
+      if (imp.dashes & mask) {
+          std::cout << '-';
+        } else if (imp.vars & mask) {
+        std::cout << '1';
+      } else {
+        std::cout << '0';
+      }
+  }
+}
+
 struct test_input {
   std::string name;
   size_t n;
@@ -241,6 +254,21 @@ int main(int argc, char **argv) {
     }
     std::cout << (fail ? "FAIL" : "OK") << std::endl;
     if (fail) {
+      std::cout << "The reference set:" << std::endl;
+      for (const uni_implicant imp : ref_implicants) {
+        print_implicant(imp, ti.n);
+        std::cout << ", ";
+      }
+      std::cout << std::endl;
+
+      std::cout << "The solution set:" << std::endl;
+      for (const uni_implicant imp : sol_implicants) {
+        print_implicant(imp, ti.n);
+        std::cout << ", ";
+      }
+      std::cout << std::endl;
+
+
       fail_count++;
     }
   }
