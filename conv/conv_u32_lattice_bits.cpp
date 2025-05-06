@@ -20,13 +20,12 @@ run_result run_solve(const size_t n, const std::vector<bool> &f) {
   // calloc before timing
   const size_t arr_sz = pow3(n);
   uint64_t *not_implicant = (uint64_t *)calloc((arr_sz + 63) / 64, 64);
-  uint64_t *not_maximal = (uint64_t *)calloc((arr_sz + 63) / 64, 64);
 
   myInt64 start, end;
   const auto time_start = std::chrono::high_resolution_clock::now();
 
   start = start_tsc();
-  const result_t result = solve(n, f_conv, not_implicant, not_maximal);
+  const result_t result = solve(n, f_conv, not_implicant);
   end = stop_tsc(start);
 
   const auto time_end = std::chrono::high_resolution_clock::now();
@@ -42,7 +41,6 @@ run_result run_solve(const size_t n, const std::vector<bool> &f) {
 
   free(result.implicants);
   free(not_implicant);
-  free(not_maximal);
 
   return {.implicants = implicants,
           .time_taken = time_end - time_start,
