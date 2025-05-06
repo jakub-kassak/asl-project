@@ -58,6 +58,7 @@ We can create memory traces of any implementation that has it added via the bina
 ```
 
 To add memory tracing to an array the workflow looks as follow:
+
 ```c
 MEMORY_START("numbers", 32); // Creates the trace file as root out/numbers.trace
 int numbers[32] = {1};
@@ -69,17 +70,17 @@ for(size_t i = 0; i < 31; i++) {
     numbers[i+1] = numbers[i] + 1;
 }
 
-MEMORY_DONE("numbers"); // Closes the file 
+MEMORY_DONE("numbers"); // Closes the file
 ```
 
 ## Plotting
 
-To generate a plot, run the following commands (after you have generated the corresponding implementation binaries):
+To quickly generate plots of your desired implementations, run the following command:
 
 ```
-python3 plotter.py [-n <max_n>] <runtime/performance/roofline> <impl_names...>"
+python3 plotter.py <impl_names...>"
 ```
 
 This will generate a PNG image in `out` as `<plot_type>_plot_<curr_time>.png`.
 
-NOTE: Currently we default to `n=16`.
+For more information, use `-h` or `--help` to print out helping message.

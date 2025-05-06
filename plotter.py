@@ -52,7 +52,7 @@ def get_perf(impl: str, n: int, seed: int) -> float:
     return get_op(impl, n, seed) / get_timing(impl, n, seed)[0]
 
 
-def get_ops(impls: str, max_n: int, seed=None) -> dict[str, list[int]]:
+def get_ops(impls: list[str], max_n: int, seed=None) -> dict[str, list[int]]:
     ops = dict((impl, []) for impl in impls)
 
     if not seed:
@@ -66,7 +66,7 @@ def get_ops(impls: str, max_n: int, seed=None) -> dict[str, list[int]]:
     return ops
 
 
-def get_runtimes(impls: str, max_n: int, seed=None) -> dict[str, list[int]]:
+def get_runtimes(impls: list[str], max_n: int, seed=None) -> dict[str, list[int]]:
     runtimes = dict((impl, []) for impl in impls)
 
     if not seed:
@@ -78,7 +78,7 @@ def get_runtimes(impls: str, max_n: int, seed=None) -> dict[str, list[int]]:
     return runtimes
 
 
-def get_performances(impls: str, max_n: int, seed=None) -> dict[str, list[int]]:
+def get_performances(impls: list[str], max_n: int, seed=None) -> dict[str, list[int]]:
     performances = dict((impl, []) for impl in impls)
 
     if not seed:
@@ -131,8 +131,7 @@ def plot_runtime(ax: plt.Axes, impls: list[str], max_n: int):
     all_runtimes = get_runtimes(impls, max_n)
     for impl in impls:
         runtimes = [10e-9 * x for x in all_runtimes[impl]]
-        ax.plot(inputs, runtimes, c=colors[i],
-                ls="solid", marker="o", markersize=3)
+        ax.plot(inputs, runtimes, c=colors[i], ls="solid", marker="o", markersize=3)
         ax.annotate(
             impl,
             xy=(inputs[-1], runtimes[-1]),
@@ -188,15 +187,13 @@ def plot_performance(ax: plt.Axes, impls: list[str], max_n: int):
     all_performances = get_performances(impls, max_n)
     for impl in impls:
         performances = all_performances[impl]
-        ax.plot(inputs, performances,
-                c=colors[i], ls="solid", marker="o", markersize=3)
+        ax.plot(inputs, performances, c=colors[i], ls="solid", marker="o", markersize=3)
         ax.annotate(
             impl,
             xy=(inputs[-1], performances[-1]),
             xytext=(
                 inputs[-1],
-                performances[-1] +
-                (0.175 if impl != "u64_lattice" else -0.075),
+                performances[-1] + (0.175 if impl != "u64_lattice" else -0.075),
             ),
             va="top",
             ha="right",
@@ -284,8 +281,7 @@ def plot_roofline(ax: plt.Axes, impls: list[str], max_n: int):
     for impl in impls:
         performances = all_performances[impl]
         ops = all_ops[impl]
-        intensities = [ops[i] / (3 ** (inputs[i]) * 4)
-                       for i in range(len(inputs))]
+        intensities = [ops[i] / (3 ** (inputs[i]) * 4) for i in range(len(inputs))]
         ax.plot(
             intensities,
             performances,
@@ -318,8 +314,7 @@ def plot_roofline(ax: plt.Axes, impls: list[str], max_n: int):
         for j in [0, len(inputs) - 1]:
             ax.annotate(
                 xy=(intensities[j], performances[j]),
-                xytext=(intensities[j], performances[j] -
-                        performances[j] * 0.1),
+                xytext=(intensities[j], performances[j] - performances[j] * 0.1),
                 # arrowprops=dict(arrowstyle="->"),
                 text=f"{inputs[j]}",
                 # text=f"n={inputs[j]}",
@@ -345,39 +340,46 @@ def save_plot(plot_type, curr_date):
 
 
 if __name__ == "__main__":
+    curr_date = datetime.now().strftime("%m-%d_%H:%M")
+
     parser = argparse.ArgumentParser()
     parser.add_argument("-n", dest="max_n", default=16)
-    args, inputs = parser.parse_known_args()
-
-    if len(inputs) < 1:
-        print(
-            "usage: plotter.py [-n <max_n>] <'runtime'|'performance'|'roofline'> <impl_names...>"
-        )
-        exit(1)
+    parser.add_argument("-N", "--name", dest="name", default=curr_date)
+    parser.add_argument(
+        "-pt",
+        "--plot_type",
+        dest="plot_type",
+        default="all",
+        choices=("all", "runtime", "performance", "roofline"),
+    )
+    parser.add_argument("impls", nargs="+")
+    args = parser.parse_args()
 
     max_n = int(args.max_n)
-    plot_type = inputs[0]
-    impls = inputs[1:]
+    name = str(args.name)
+    plot_type = str(args.plot_type)
+    impls = args.impls
 
     os.makedirs("out", exist_ok=True)
-    curr_date = datetime.now().strftime("%m-%d_%H:%M")
     match plot_type:
         case "all":
             plot_runtime(init_plot(), impls, max_n)
-            save_plot("runtime", curr_date)
+            save_plot("runtime", name)
             plot_performance(init_plot(), impls, max_n)
-            save_plot("performance", curr_date)
+            save_plot("performance", name)
             plot_roofline(init_plot(), impls, max_n)
-            save_plot("roofline", curr_date)
+            save_plot("roofline", name)
         case "runtime":
             plot_runtime(init_plot(), impls, max_n)
-            save_plot(plot_type, curr_date)
+            save_plot(plot_type, name)
         case "performance":
             plot_performance(init_plot(), impls, max_n)
-            save_plot(plot_type, curr_date)
+            save_plot(plot_type, name)
         case "roofline":
             plot_roofline(init_plot(), impls, max_n)
-            save_plot(plot_type, curr_date)
+            save_plot(plot_type, name)
         case _:
-            print("Plot type must be either 'runtime', 'performance', or 'roofline'")
+            print(
+                "Plot type must be either 'all', 'runtime', 'performance', or 'roofline'"
+            )
             exit(1)
