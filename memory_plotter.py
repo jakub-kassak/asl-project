@@ -41,7 +41,7 @@ def plot_memory_heatmap(file_path):
     size = int(lines[0][6:], 16)
 
     # Parse the data
-    sections = structure_data(lines, "marker-b")
+    sections = structure_data(lines)
 
     for i, section in enumerate(sections):
         # Skip small non telling sections.

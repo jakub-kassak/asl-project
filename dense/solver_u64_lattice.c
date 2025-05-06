@@ -46,12 +46,19 @@ result_t solve(const size_t n, const bool *f) {
   }
   MEMORY_DONE("not_implicant");
 
+  MEMORY_START("not_maximal", c);
   bool *not_maximal = (bool *)calloc(c, sizeof(bool));
   for (size_t i = 0; i < n; i++) {
+    MEMORY_MARKER("i");
     for (size_t up = 0; up < pow3(n - 1 - i); up++) {
+      MEMORY_MARKER("up");
       const size_t up3 = up * pow3(i + 1);
       for (size_t down = 0; down < pow3(i); down++) {
         ALGO_OP(1);
+        MEMORY_MARKER("down");
+        MEMORY_ACCESS(up3 + 2 * pow3(i) + down);
+        MEMORY_ACCESS(up3 + 1 * pow3(i) + down);
+        MEMORY_ACCESS(up3 + 0 * pow3(i) + down);
         if (!not_implicant[up3 + 2 * pow3(i) + down]) {
           not_maximal[up3 + 0 * pow3(i) + down] = true;
           not_maximal[up3 + 1 * pow3(i) + down] = true;
@@ -59,6 +66,8 @@ result_t solve(const size_t n, const bool *f) {
       }
     }
   }
+  MEMORY_DONE("not_maximal");
+
   term_set_t primes;
   primes.count = 0;
   size_t primes_allocated = 16;

@@ -92,8 +92,8 @@ def iterate(n):
     for dashes in range(n):
         # index of newly added dash.
         for i in range(dashes, n):
-            inner_block_count = block_count(i-1, dashes-1)
-            print(inner_block_count, i)
+            inner_block_count = block_count(i, dashes)
+
             for inner_block in range(inner_block_count):
                 block = block_count(i, dashes+1) + inner_block
                 body_size = 2**(n-1-dashes)
@@ -106,13 +106,36 @@ def iterate(n):
                     print(f"from(0): {idx_inv(n, dashes, inner_block * body_size*2 + split_internal)}")
                     print(f"from(1): {idx_inv(n, dashes, inner_block * body_size*2 + split_internal + 2**(i-dashes))}")
 
+# All terms that are equivalent, but with one less dash.
+def subterms(term):
+    n = len(term)
+
+    print(term)
+    term_array = list(term)
+    count = 0
+    for i_m in range(n):
+        i = n-1-i_m
+        if term_array[i] == '-':
+            term_array[i] = '0'
+            zero = ''.join(term_array)
+            term_array[i] = '1'
+            one  = ''.join(term_array)
+            term_array[i] = '-'
+            count += 1
+            print(f"{count}: {zero}, {one}")
+    
+
 test(10, 0)
 test(10, 3)
 test(10, 10)
 
 test(5, 3, printing=True)
 
-iterate(5)
+iterate(10)
 
+# Proportions of bandwidth
 for i in range(n+1):
     print(f"{i}: {binom[n][i] * 2**(n-i)}\t{math.log(binom[n][i] * 2**(n-i) / 3**n)}")
+
+print("Subterm logic:")
+subterms("0--0-")

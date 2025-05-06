@@ -13,6 +13,9 @@ typedef result_t term_set_t;
  * Each band is of the size binom(n, k) (for each dash alignment) times 2^(n-k) (for each block of a dash alignment).
  */
 
+
+size_t inv_block_idx(int n, int k, size_t index);
+
 static size_t **binom;
 static size_t *band_start;
 
@@ -31,11 +34,12 @@ static void init(size_t n) {
     binom[i][i] = 1;
   }
 
-  band_start = malloc((n+1) * sizeof(size_t *));
+  band_start = malloc((n+2) * sizeof(size_t *));
   band_start[0] = 0;
   for(size_t i = 1; i < n+1; i++) {
     band_start[i] = binom[n][i-1] * (1 << (n-(i-1))) + band_start[i-1];
   }
+  band_start[n+1] = band_start[n]+1;
 }
 
 size_t count(const size_t n, size_t dashes) {
@@ -73,9 +77,68 @@ size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   return block_index * p + ((p-1) & body);
 }
 
+
+implicant_t inv_idx(int n, int k, size_t index) {
+  size_t body_size = 1 << (n-k);
+  size_t dashes = inv_block_idx(n, k, index / body_size);
+  size_t body = index % body_size;
+
+  for(int i = 0; i < n; i++) {
+    if (dashes>>i & 1) {
+      size_t mask = (1<<i) - 1;
+
+      body = (body & mask) | ((body<<1) & ~mask);
+    }
+  }
+
+  return (implicant_t) {
+    .dashes = dashes,
+    .vars = body
+  };
+}
+
+size_t block_idx(int n, uint64_t dashes) {
+  size_t index = 0;
+  size_t k = count(n, dashes);
+
+  for (int i = n-1; i >= 0; i--) {
+    if (k == i+1) {
+      break;
+    }
+
+    if ((dashes >> i) & 1) {
+      index += binom[i][k];
+      k -= 1;
+    }
+  }
+
+  return index;
+}
+
+size_t inv_block_idx(int n, int k, size_t index) {
+  if (k == 0) return 0;
+  if (k == n) return (1<<n) -1;
+
+  if (binom[n-1][k] <= index) {
+    return (1<<n) + inv_block_idx(n-1, k-1, index-binom[n-1][k]);
+  }
+  else {
+    return inv_block_idx(n-1, k, index);
+  }
+}
+
+// Returns the next smallest dash:
+// 0--00-0, 0b10  => 0b10
+// 0--00-0, 0b100 => 0b1000
+size_t next_dash(size_t dashes, size_t indicator) {
+  while (indicator && !(dashes & indicator)) indicator = indicator << 1;
+  return indicator;
+}
+
+
+
 size_t block_count(int total, int dashes) {
   if (dashes > total) return 0;
-
   return binom[total][dashes];
 }
 
@@ -95,11 +158,12 @@ result_t solve(const size_t n, const bool *f) {
 
   for (int dashes = 0; dashes < n; dashes++) {
     MEMORY_MARKER("dashes");
+
     // Front index of dash added.
     for (int i = dashes; i < n; i++) {
       MEMORY_MARKER("i");
       // Iterate all structure with this dash position
-      size_t inner_block_count = block_count(i-1, dashes-1);
+      size_t inner_block_count = block_count(i, dashes);
       for(int bi = 0; bi < inner_block_count; bi++) {
         MEMORY_MARKER("bi");
         size_t block = block_count(i, dashes+1) + bi;
@@ -109,11 +173,11 @@ result_t solve(const size_t n, const bool *f) {
           size_t bit = 1<<(i-dashes);
           size_t mask = bit-1;
           size_t split_internal = (internal & mask) | ((internal & ~mask) << 1);
-
+          
           size_t dashed = band_start[dashes+1] + block*body_size + internal;        // 01-0-
           size_t zero = band_start[dashes] + bi*body_size*2 + split_internal;       // 0100-
           size_t one  = band_start[dashes] + bi*body_size*2 + split_internal + bit; // 0110-
-
+          
           MEMORY_MARKER("internal");
           MEMORY_ACCESS(one);
           MEMORY_ACCESS(zero);
@@ -126,40 +190,68 @@ result_t solve(const size_t n, const bool *f) {
   MEMORY_DONE("not_implicant");
 
   bool *not_maximal = (bool *)calloc(c, sizeof(bool));
-  for (size_t i = 0; i < n; i++) {
-    for (size_t up = 0; up < pow3(n - 1 - i); up++) {
-      const size_t up3 = up * pow3(i + 1);
-      for (size_t down = 0; down < pow3(i); down++) {
-        ALGO_OP(1);
-        if (!not_implicant[up3 + 2 * pow3(i) + down]) {
-          not_maximal[up3 + 0 * pow3(i) + down] = true;
-          not_maximal[up3 + 1 * pow3(i) + down] = true;
+
+  MEMORY_START("not_maximal", c);
+  for (int dashes = 1; dashes < n+1; dashes++) {
+    MEMORY_MARKER("dashes");
+    size_t blocks = binom[n][dashes];
+    
+    for (size_t bi = 0; bi < blocks; bi++) {
+      MEMORY_MARKER("bi");
+      size_t dash_pattern = inv_block_idx(n, dashes, bi);
+      
+      size_t removed_dash = next_dash(dash_pattern, 0b1);
+      
+      // consider all options to remove the dash
+      for(int i = 0; i < dashes; i++) {
+        size_t sub_block = block_idx(n, dash_pattern^removed_dash);
+        
+        size_t body_size = 1<<(n-dashes);
+        
+        for(int internal = 0; internal < body_size; internal++) {
+          size_t bit = 1<<(dashes-i);
+          size_t mask = bit-1;
+          size_t split_internal = (internal & mask) | ((internal & ~mask) << 1);
+          
+          size_t dashed = band_start[dashes] + bi*body_size + internal;        // 01-0-
+          size_t zero = band_start[dashes-1] + sub_block*body_size*2 + split_internal;       // 0100-
+          size_t one  = band_start[dashes-1] + sub_block*body_size*2 + split_internal + bit; // 0110-
+          
+          MEMORY_MARKER("internal");
+          MEMORY_ACCESS(one);
+          MEMORY_ACCESS(zero);
+          MEMORY_ACCESS(dashed);
+          if(!not_implicant[dashed]) {
+            not_maximal[zero] = true;
+            not_maximal[one]  = true;
+          }
         }
+
+        removed_dash = next_dash(dash_pattern, removed_dash<<1);
       }
     }
   }
+
+  MEMORY_DONE("not_maximal");
+
   term_set_t primes;
   primes.count = 0;
   size_t primes_allocated = 16;
   primes.implicants = (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
-  for (size_t i = 0; i < pow3(n); i++) {
-    if (!not_implicant[i] && !not_maximal[i]) {
-      uint64_t vars = 0;
-      uint64_t dashes = 0;
-      size_t r = i;
-      for (size_t j = 0; j < n; j++) {
-        ALGO_OP(6);
-        const size_t d = r % 3;
-        r /= 3;
-        vars |= (uint64_t)(d == 1) << j;
-        dashes |= (uint64_t)(d / 2) << j;
+
+  for (int dashes = 0; dashes < n+1; dashes++) {
+    size_t start = band_start[dashes];
+    size_t end   = band_start[dashes+1];
+    for(size_t i = start; i < end; i++) {
+      if (!not_implicant[i] && !not_maximal[i]) {
+        if (primes_allocated == primes.count) {
+          primes_allocated *= 2;
+          primes.implicants = (implicant_t *)realloc(primes.implicants, sizeof(implicant_t) * primes_allocated);
+        }
+        primes.implicants[primes.count++] = inv_idx(n, dashes, i-start);
       }
-      if (primes_allocated == primes.count) {
-        primes_allocated *= 2;
-        primes.implicants = (implicant_t *)realloc(primes.implicants, sizeof(implicant_t) * primes_allocated);
-      }
-      primes.implicants[primes.count++] = (implicant_t) { .vars = vars, .dashes = dashes };
     }
   }
+
   return primes;
 }
