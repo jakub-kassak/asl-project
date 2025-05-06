@@ -17,8 +17,6 @@ SRC_DIR = "."
 MAKEFILE_PATH = "build/Makefile"
 
 # Returns a list of tuples (impl_dir, solver_name, conv_name, extension).
-
-
 def find_solvers(impl_dirs):
     solver_filename_regex = re.compile(
         r"^solver_(?P<solver>\w+)\.(?P<extension>c(pp)?)$")
@@ -77,6 +75,9 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
         mkf.write(f"SRC_DIR := {rel_src}\n\n")
         mkf.write(".PHONY: all all_release all_debug clean\n\n")
 
+        # Top-level all target (keep it the first target in the makefile s.t. it is the default one)
+        mkf.write("all: all_release\n\n")
+
         # Directory creation for debug builds
         mkf.write("debug:\n")
         mkf.write("\tmkdir -p $@\n\n")
@@ -86,7 +87,7 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
             ("release", False, "."),
             ("debug", True, "debug")
         ]
-        all_targets = {}
+        all_targets = {} # VF: <- this variable is written but never read?
         for config_name, is_debug, build_dir in build_types:
             mkf.write(f"# Build configuration: {config_name}\n")
             if is_debug:
@@ -161,9 +162,6 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
 
             all_targets[config_name] = targets
             mkf.write(f"all_{config_name}: {' '.join(targets)}\n\n")
-
-        # Top-level all target
-        mkf.write("all: all_release\n\n")
 
         # Clean target
         mkf.write("clean:\n")
