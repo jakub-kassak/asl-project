@@ -87,7 +87,7 @@ implicant_t inv_idx(int n, int k, size_t index) {
     if (dashes>>i & 1) {
       size_t mask = (1<<i) - 1;
 
-      body = (body & mask) | ((body<<1) & ~mask);
+      body = (body & mask) | ((body & ~mask)<<1);
     }
   }
 
@@ -117,10 +117,10 @@ size_t block_idx(int n, uint64_t dashes) {
 
 size_t inv_block_idx(int n, int k, size_t index) {
   if (k == 0) return 0;
-  if (k == n) return (1<<n) -1;
+  if (k == n) return (1<<n)-1;
 
   if (binom[n-1][k] <= index) {
-    return (1<<n) + inv_block_idx(n-1, k-1, index-binom[n-1][k]);
+    return (1<<(n-1)) + inv_block_idx(n-1, k-1, index-binom[n-1][k]);
   }
   else {
     return inv_block_idx(n-1, k, index);
@@ -130,9 +130,9 @@ size_t inv_block_idx(int n, int k, size_t index) {
 // Returns the next smallest dash:
 // 0--00-0, 0b10  => 0b10
 // 0--00-0, 0b100 => 0b1000
-size_t next_dash(size_t dashes, size_t indicator) {
-  while (indicator && !(dashes & indicator)) indicator = indicator << 1;
-  return indicator;
+size_t next_dash(size_t dashes, int index) {
+  while (index < 32 && !(dashes & (1<<index))) index += 1;
+  return index;
 }
 
 
@@ -141,6 +141,23 @@ size_t block_count(int total, int dashes) {
   if (dashes > total) return 0;
   return binom[total][dashes];
 }
+
+
+
+
+void print_implicant(implicant_t imp, int n) {
+  for (int i = n - 1; i >= 0; --i) {
+      uint64_t mask = 1ULL << i;
+      if (imp.dashes & mask) {
+        printf("-");
+      } else if (imp.vars & mask) {
+        printf("1");
+      } else {
+        printf("0");
+      }
+  }
+}
+
 
 result_t solve(const size_t n, const bool *f) {
   init(n);
@@ -188,7 +205,7 @@ result_t solve(const size_t n, const bool *f) {
     }
   }
   MEMORY_DONE("not_implicant");
-
+  
   bool *not_maximal = (bool *)calloc(c, sizeof(bool));
 
   MEMORY_START("not_maximal", c);
@@ -200,16 +217,16 @@ result_t solve(const size_t n, const bool *f) {
       MEMORY_MARKER("bi");
       size_t dash_pattern = inv_block_idx(n, dashes, bi);
       
-      size_t removed_dash = next_dash(dash_pattern, 0b1);
+      int removed_dash_index = next_dash(dash_pattern, 0);
       
       // consider all options to remove the dash
       for(int i = 0; i < dashes; i++) {
-        size_t sub_block = block_idx(n, dash_pattern^removed_dash);
-        
+        size_t sub_block = block_idx(n, dash_pattern^(1<<removed_dash_index));
+
         size_t body_size = 1<<(n-dashes);
         
         for(int internal = 0; internal < body_size; internal++) {
-          size_t bit = 1<<(dashes-i);
+          size_t bit = 1<<(removed_dash_index-i);
           size_t mask = bit-1;
           size_t split_internal = (internal & mask) | ((internal & ~mask) << 1);
           
@@ -227,7 +244,7 @@ result_t solve(const size_t n, const bool *f) {
           }
         }
 
-        removed_dash = next_dash(dash_pattern, removed_dash<<1);
+        removed_dash_index = next_dash(dash_pattern, removed_dash_index+1);
       }
     }
   }

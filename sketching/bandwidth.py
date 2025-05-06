@@ -28,6 +28,7 @@ def block_idx(term):
     
 
 def block_idx_inv(n, k, index):
+    print(n, k, index)
     if k == 0:
         if index > 0:
             print(f"bad index k: {index}")
@@ -139,3 +140,9 @@ for i in range(n+1):
 
 print("Subterm logic:")
 subterms("0--0-")
+
+
+print("Testing block_inv")
+
+for i in range(10):
+    print(block_idx_inv(5, 3, i))
