@@ -1,5 +1,9 @@
 #ifndef QUINE_MCCLUSKEY_HPP
 #define QUINE_MCCLUSKEY_HPP
+/**
+ * This is the interface to the reference implementation that
+ * we didn't write ourselves but from GitHub (hellman/Quine-McCluskey).
+ */
 
 #include <bitset>
 #include <vector>

@@ -19,6 +19,8 @@ run_result run_solve(const size_t n, const std::vector<bool> &f) {
 
   // calloc before timing
   const size_t arr_sz = pow3(n);
+  // VF: Each of these `calloc` calls allocate approximately `arr_sz` bytes.
+  //     Don't we want to allocate that many *bits* instead?
   uint64_t *not_implicant = (uint64_t *)calloc((arr_sz + 63) / 64, 64);
   uint64_t *not_maximal = (uint64_t *)calloc((arr_sz + 63) / 64, 64);
 

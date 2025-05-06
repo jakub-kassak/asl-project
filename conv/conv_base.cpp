@@ -5,6 +5,7 @@
 #include "../header/solver_base.hpp"
 
 
+/// Taken from https://github.com/hellman/Quine-McCluskey/blob/5705f579471d5a117c9cf1698f2d2cdcd58bb23c/dense.cpp#L49-L62
 std::pair<uint64_t, uint64_t> unrho(uint64_t x, int n) {
     uint64_t a = 0, u = 0;
     for (int i = 0; i < n; i++) {

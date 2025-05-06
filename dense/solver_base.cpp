@@ -1,5 +1,12 @@
 // License: MIT
-// Original source code: https://github.com/hellman/Quine-McCluskey/
+// This is a copy of the `dense.cpp` file from the repo [1]. That is,
+// specifically the file [2]. Minor adjustments have been made to
+// integrate with the rest of our infrastructure. (mainly just
+// putting function declarations and small helper functions to
+// other files and formatting)
+//
+// [1] https://github.com/hellman/Quine-McCluskey
+// [2] https://github.com/hellman/Quine-McCluskey/blob/main/dense.cpp
 
 #include <assert.h>
 #include "../header/solver_base.hpp"
@@ -16,6 +23,7 @@ const BITSET3 MASKS_TERNARY[5] = {
     BITSET3("000000000000000000000000000000000000000000000000000000111111111111111111111111111000000000000000000000000000000000000000000000000000000111111111111111111111111111000000000000000000000000000000000000000000000000000000111111111111111111111111111"),
     BITSET3("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000111111111111111111111111111111111111111111111111111111111111111111111111111111111"),
 };
+
 constexpr size_t SHIFTS[5] = {1,3,9,27,81};
 
 // sage: tab = [sum(c*3**i for i, c in enumerate(ZZ(x).digits(2))) for x in range(2**8)]
