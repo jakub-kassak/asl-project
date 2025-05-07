@@ -106,7 +106,9 @@ size_t block_idx(int n, uint64_t dashes) {
       break;
     }
 
+    SUPPORT_OP(1);
     if ((dashes >> i) & 1) {
+      SUPPORT_OP(1);
       index += binom[i][k];
       k -= 1;
     }
@@ -120,9 +122,11 @@ size_t inv_block_idx(int n, int k, size_t index) {
   if (k == n) return (1<<n)-1;
 
   if (binom[n-1][k] <= index) {
+    SUPPORT_OP(2);
     return (1<<(n-1)) + inv_block_idx(n-1, k-1, index-binom[n-1][k]);
   }
   else {
+    SUPPORT_OP(1);
     return inv_block_idx(n-1, k, index);
   }
 }
@@ -199,6 +203,7 @@ result_t solve(const size_t n, const bool *f) {
           MEMORY_ACCESS(one);
           MEMORY_ACCESS(zero);
           MEMORY_ACCESS(dashed);
+          ALGO_OP(1);
           not_implicant[dashed] = not_implicant[one] || not_implicant[zero];
         }
       }
@@ -238,6 +243,7 @@ result_t solve(const size_t n, const bool *f) {
           MEMORY_ACCESS(one);
           MEMORY_ACCESS(zero);
           MEMORY_ACCESS(dashed);
+          ALGO_OP(1);
           if(!not_implicant[dashed]) {
             not_maximal[zero] = true;
             not_maximal[one]  = true;
