@@ -64,8 +64,15 @@ result_t solve(const size_t n, const bool *f) {
   primes.implicants = (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
 
   bool *not_maximal = (bool *)calloc(c, sizeof(bool));
+  // We iterate through all the possible implicants in an order where
+  // whenever p1 is an implicant that contains implicant p2 (p1 has a dash whereever
+  // p2 has a dash and has the same var value everywhere else), then
+  // p1 is visited before p2.
   for (size_t v = c - 1; v != (size_t)-1; v--) {
     if (!not_implicant[v] && !not_maximal[v]) {
+
+      // We add the implicant represented by `v` to the output.
+
       uint64_t vars = 0;
       uint64_t dashes = 0;
       size_t r = v;
@@ -82,15 +89,20 @@ result_t solve(const size_t n, const bool *f) {
       }
       primes.implicants[primes.count++] = (implicant_t) { .vars = vars, .dashes = dashes };
 
-      uint64_t st_vars[4 * n];
-      uint64_t st_dashes[4 * n];
-      uint64_t st_undetermined[4 * n];
-      size_t stp = 1;
+      // We mark all implicants that the implicant represented by `v` as not maximal.
+
+      const size_t stack_size = 4 * n;
+      uint64_t st_vars[stack_size];
+      uint64_t st_dashes[stack_size];
+      uint64_t st_undetermined[stack_size];
+      size_t stp = 1; // stack pointer (invariant: all three stacks hold the same number of elements at any time)
       st_vars[0] = vars;
       st_dashes[0] = dashes;
       st_undetermined[0] = dashes;
 
-      while (stp) {
+      // DFS
+      while (stp) { // "while there's something on the stacks"
+        // pop from the stacks
         stp--;
         const uint64_t vars = st_vars[stp];
         const uint64_t dashes = st_dashes[stp];
@@ -98,8 +110,9 @@ result_t solve(const size_t n, const bool *f) {
 
         assert(!(undetermined & ~dashes));
 
-        const size_t i = idx(n, vars, dashes);
-        if (not_maximal[i]) {
+        const size_t p = idx(n, vars, dashes);
+        if (not_maximal[p]) {
+          // p (and the implicants it contains) has already been marked as not maximal before, so we can skip it
           continue;
         }
         if (undetermined) {
@@ -109,12 +122,11 @@ result_t solve(const size_t n, const bool *f) {
           // This if-statement could also just be replaced by the current
           // else-branch. The fact that it isn't is an optimization.
           if (undetermined == critical) {
-            not_maximal[i] = true;
-            not_maximal[i - pow3[tz]] = true;
-            not_maximal[i - 2 * pow3[tz]] = true;
-          }
-          else
-          {
+            not_maximal[p] = true;
+            not_maximal[p - pow3[tz]] = true;
+            not_maximal[p - 2 * pow3[tz]] = true;
+          } else {
+            // push 3 times on the stacks
             st_vars[stp] = vars;
             st_dashes[stp] = dashes;
             st_undetermined[stp] = undetermined & ~critical;
@@ -129,9 +141,9 @@ result_t solve(const size_t n, const bool *f) {
             stp++;
           }
         } else {
-          not_maximal[i] = true;
+          not_maximal[p] = true;
         }
-        //assert(stp <= 4 * n);
+        //assert(stp <= stack_size);
       }
     }
   }
