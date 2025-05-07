@@ -2,6 +2,7 @@
 #include "../cost.h"
 #include "../memory.h"
 #include "../utils/utils.h"
+#include "../tsc_x86.h"
 
 typedef result_t term_set_t;
 
@@ -22,6 +23,8 @@ result_t solve(const size_t n, const bool *f) {
   const size_t c = pow3(n);
   MEMORY_START("not_implicant", c);
   bool *not_implicant = (bool *)calloc(c, sizeof(bool));
+
+  uint64_t start = start_tsc();
 
   for (size_t v = 0; v < (1 << n); v++) {
     ALGO_OP(1);
@@ -46,6 +49,8 @@ result_t solve(const size_t n, const bool *f) {
   }
   MEMORY_DONE("not_implicant");
 
+  uint64_t mid = start_tsc();
+
   MEMORY_START("not_maximal", c);
   bool *not_maximal = (bool *)calloc(c, sizeof(bool));
   for (size_t i = 0; i < n; i++) {
@@ -67,6 +72,8 @@ result_t solve(const size_t n, const bool *f) {
     }
   }
   MEMORY_DONE("not_maximal");
+
+  uint64_t end = start_tsc();
 
   term_set_t primes;
   primes.count = 0;
@@ -91,5 +98,12 @@ result_t solve(const size_t n, const bool *f) {
       primes.implicants[primes.count++] = (implicant_t) { .vars = vars, .dashes = dashes };
     }
   }
+
+  uint64_t final = start_tsc();
+
+  printf("%15s: %lu\n", "not_implicant", mid - start);
+  printf("%15s: %lu\n", "not_maximal", end - mid);
+  printf("%15s: %lu\n", "output", final - end);
+
   return primes;
 }
