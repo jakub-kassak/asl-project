@@ -66,7 +66,7 @@ int main(int argc, char **argv) {
     global_operations.support = 0;
   }
 
-  const auto run_instance = run_solve(n, f);
+  const auto run_instance = run_solve(n, f, verbose);
 
   if (COST_ACTIVE) {
     if (verbose) {
@@ -76,7 +76,7 @@ int main(int argc, char **argv) {
       cout << global_operations.algo << endl;
       cout << global_operations.support << endl;
     }
-  } else if(MEMORY_ACTIVE) {
+  } else if (MEMORY_ACTIVE) {
     cout << "Memory Tracking done." << endl;
   } else {
     if (verbose) {

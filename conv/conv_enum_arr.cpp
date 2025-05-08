@@ -7,7 +7,8 @@ extern "C" {
 #include "../header/solver_enum_arr.h"
 }
 
-run_result run_solve(const size_t n, const std::vector<bool> &f) {
+run_result run_solve(const size_t n, const std::vector<bool> &f,
+                     const bool verbose) {
   assert(n <= 8 * sizeof(uint64_t));
 
   const size_t c = 1 << n;
@@ -20,7 +21,7 @@ run_result run_solve(const size_t n, const std::vector<bool> &f) {
   const auto time_start = std::chrono::high_resolution_clock::now();
 
   start = start_tsc();
-  const result_t result = solve(n, f_conv);
+  const result_t result = solve(n, f_conv, verbose);
   end = stop_tsc(start);
 
   const auto time_end = std::chrono::high_resolution_clock::now();

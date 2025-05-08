@@ -34,4 +34,4 @@ struct run_result {
 
 /// A unified endpoint for calling the (optimized) implementation that the
 /// current binary has been linked with
-run_result run_solve(size_t n, const std::vector<bool> &f);
+run_result run_solve(size_t n, const std::vector<bool> &f, const bool verbose);

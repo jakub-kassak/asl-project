@@ -6,7 +6,8 @@ extern "C" {
 #include "../header/solver_u32.h"
 }
 
-run_result run_solve(const size_t n, const std::vector<bool>& f) {
+run_result run_solve(const size_t n, const std::vector<bool> &f,
+                     const bool verbose) {
   assert(n <= 8 * sizeof(uint32_t));
 
   const size_t c = 1 << n;
@@ -17,7 +18,7 @@ run_result run_solve(const size_t n, const std::vector<bool>& f) {
 
   const auto time_start = std::chrono::high_resolution_clock::now();
 
-  const result_t result = solve(n, f_conv);
+  const result_t result = solve(n, f_conv, verbose);
 
   const auto time_end = std::chrono::high_resolution_clock::now();
 
@@ -27,13 +28,10 @@ run_result run_solve(const size_t n, const std::vector<bool>& f) {
 
   for (size_t i = 0; i < result.count; i++) {
     const implicant_t implicant = result.implicants[i];
-    implicants[i] = { .vars = implicant.vars, .dashes = implicant.dashes };
+    implicants[i] = {.vars = implicant.vars, .dashes = implicant.dashes};
   }
 
   free(result.implicants);
 
-  return {
-    .implicants = implicants,
-    .time_taken = time_end - time_start
-  };
+  return {.implicants = implicants, .time_taken = time_end - time_start};
 }

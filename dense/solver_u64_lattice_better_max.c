@@ -1,12 +1,11 @@
-#include "../header/solver_u64.h"
 #include "../cost.h"
+#include "../header/solver_u64.h"
 #include "../memory.h"
-#include "../utils/utils.h"
 #include "../tsc_x86.h"
+#include "../utils/utils.h"
 #include <assert.h>
 
 typedef result_t term_set_t;
-
 
 size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   size_t res = 0;
@@ -20,7 +19,7 @@ size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   return res;
 }
 
-result_t solve(const size_t n, const bool *f) {
+result_t solve(const size_t n, const bool *f, const bool verbose) {
   uint64_t pow3[n + 1];
   pow3[0] = 1;
   for (size_t i = 0; i < n; i++) {
@@ -50,7 +49,9 @@ result_t solve(const size_t n, const bool *f) {
         MEMORY_ACCESS(up3 + 2 * pow3[i] + down);
         MEMORY_ACCESS(up3 + 1 * pow3[i] + down);
         MEMORY_ACCESS(up3 + 0 * pow3[i] + down);
-        not_implicant[up3 + 2 * pow3[i] + down] = not_implicant[up3 + 1 * pow3[i] + down] || not_implicant[up3 + 0 * pow3[i] + down];
+        not_implicant[up3 + 2 * pow3[i] + down] =
+            not_implicant[up3 + 1 * pow3[i] + down] ||
+            not_implicant[up3 + 0 * pow3[i] + down];
       }
     }
   }
@@ -61,12 +62,13 @@ result_t solve(const size_t n, const bool *f) {
   term_set_t primes;
   primes.count = 0;
   size_t primes_allocated = 16;
-  primes.implicants = (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
+  primes.implicants =
+      (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
 
   bool *not_maximal = (bool *)calloc(c, sizeof(bool));
   // We iterate through all the possible implicants in an order where
-  // whenever p1 is an implicant that contains implicant p2 (p1 has a dash whereever
-  // p2 has a dash and has the same var value everywhere else), then
+  // whenever p1 is an implicant that contains implicant p2 (p1 has a dash
+  // whereever p2 has a dash and has the same var value everywhere else), then
   // p1 is visited before p2.
   for (size_t v = c - 1; v != (size_t)-1; v--) {
     if (!not_implicant[v] && !not_maximal[v]) {
@@ -85,17 +87,21 @@ result_t solve(const size_t n, const bool *f) {
       }
       if (primes_allocated == primes.count) {
         primes_allocated *= 2;
-        primes.implicants = (implicant_t *)realloc(primes.implicants, sizeof(implicant_t) * primes_allocated);
+        primes.implicants = (implicant_t *)realloc(
+            primes.implicants, sizeof(implicant_t) * primes_allocated);
       }
-      primes.implicants[primes.count++] = (implicant_t) { .vars = vars, .dashes = dashes };
+      primes.implicants[primes.count++] =
+          (implicant_t){.vars = vars, .dashes = dashes};
 
-      // We mark all implicants that the implicant represented by `v` as not maximal.
+      // We mark all implicants that the implicant represented by `v` as not
+      // maximal.
 
       const size_t stack_size = 4 * n;
       uint64_t st_vars[stack_size];
       uint64_t st_dashes[stack_size];
       uint64_t st_undetermined[stack_size];
-      size_t stp = 1; // stack pointer (invariant: all three stacks hold the same number of elements at any time)
+      size_t stp = 1; // stack pointer (invariant: all three stacks hold the
+                      // same number of elements at any time)
       st_vars[0] = vars;
       st_dashes[0] = dashes;
       st_undetermined[0] = dashes;
@@ -112,7 +118,8 @@ result_t solve(const size_t n, const bool *f) {
 
         const size_t p = idx(n, vars, dashes);
         if (not_maximal[p]) {
-          // p (and the implicants it contains) has already been marked as not maximal before, so we can skip it
+          // p (and the implicants it contains) has already been marked as not
+          // maximal before, so we can skip it
           continue;
         }
         if (undetermined) {
@@ -143,7 +150,7 @@ result_t solve(const size_t n, const bool *f) {
         } else {
           not_maximal[p] = true;
         }
-        //assert(stp <= stack_size);
+        // assert(stp <= stack_size);
       }
     }
   }
@@ -151,8 +158,10 @@ result_t solve(const size_t n, const bool *f) {
 
   uint64_t end = start_tsc();
 
-  printf("%15s: %lu\n", "not_implicant", mid - start);
-  printf("%15s: %lu\n", "not_maximal", end - mid);
+  if (verbose) {
+    printf("%15s: %lu\n", "not_implicant", mid - start);
+    printf("%15s: %lu\n", "not_maximal", end - mid);
+  }
 
   return primes;
 }

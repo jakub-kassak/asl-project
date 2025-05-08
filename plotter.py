@@ -14,10 +14,10 @@ beta = 14.7368
 plt.rcParams["font.family"] = "Ubuntu Mono"
 
 
-def get_op(impl: str, n: int, seed: int) -> int:
+def get_op(impl: str, n: int, seed: int, density: float) -> int:
     # [TODO]: consider running multiple times and get median
     p = Popen(
-        [f"build/cost_{impl}", f"-s {seed}", str(n)],
+        [f"build/cost_{impl}", f"-s {seed} -d {density}", str(n)],
         stdout=PIPE,
         stderr=PIPE,
     )
@@ -32,9 +32,9 @@ def get_op(impl: str, n: int, seed: int) -> int:
 
 
 # (cycles, nanoseconds)
-def get_timing(impl: str, n: int, seed: int) -> tuple[int, int]:
+def get_timing(impl: str, n: int, seed: int, density: float) -> tuple[int, int]:
     p = Popen(
-        [f"build/timing_{impl}", f"-s {seed}", str(n)],
+        [f"build/timing_{impl}", f"-s {seed} -d {density}", str(n)],
         stdout=PIPE,
         stderr=PIPE,
     )
@@ -48,46 +48,42 @@ def get_timing(impl: str, n: int, seed: int) -> tuple[int, int]:
     return (int(cycles), int(seconds))
 
 
-def get_perf(impl: str, n: int, seed: int) -> float:
-    return get_op(impl, n, seed) / get_timing(impl, n, seed)[0]
+def get_perf(impl: str, n: int, seed: int, density: float) -> float:
+    return get_op(impl, n, seed, density) / get_timing(impl, n, seed, density)[0]
 
 
-def get_ops(impls: list[str], max_n: int, seed=None) -> dict[str, list[int]]:
+def get_ops(
+    impls: list[str], max_n: int, seed: int, density: float
+) -> dict[str, list[int]]:
     ops = dict((impl, []) for impl in impls)
 
-    if not seed:
-        seed = randbelow(1_000_000)
-
     for n in range(2, max_n + 1):
-        seed = randbelow(1_000_000)
         for impl in impls:
-            ops[impl].append(get_op(impl, n, seed))
+            ops[impl].append(get_op(impl, n, seed, density))
 
     return ops
 
 
-def get_runtimes(impls: list[str], max_n: int, seed=None) -> dict[str, list[int]]:
+def get_runtimes(
+    impls: list[str], max_n: int, seed: int, density: float
+) -> dict[str, list[int]]:
     runtimes = dict((impl, []) for impl in impls)
 
-    if not seed:
-        seed = randbelow(1_000_000)
     for n in range(2, max_n + 1):
         for impl in impls:
-            runtimes[impl].append(get_timing(impl, n, seed)[1])
+            runtimes[impl].append(get_timing(impl, n, seed, density)[1])
 
     return runtimes
 
 
-def get_performances(impls: list[str], max_n: int, seed=None) -> dict[str, list[int]]:
+def get_performances(
+    impls: list[str], max_n: int, seed: int, density: float
+) -> dict[str, list[int]]:
     performances = dict((impl, []) for impl in impls)
 
-    if not seed:
-        seed = randbelow(1_000_000)
-
     for n in range(2, max_n + 1):
-        seed = randbelow(1_000_000)
         for impl in impls:
-            performances[impl].append(get_perf(impl, n, seed))
+            performances[impl].append(get_perf(impl, n, seed, density))
 
     return performances
 
@@ -102,7 +98,7 @@ def init_plot():
     return ax
 
 
-def plot_runtime(ax: plt.Axes, impls: list[str], max_n: int):
+def plot_runtime(ax: plt.Axes, impls: list[str], max_n: int, seed: int, density: float):
     # Set labels
     ax.xaxis.label.set(text="Input Size (n)", size=8)
     ax.yaxis.label.set(
@@ -128,7 +124,7 @@ def plot_runtime(ax: plt.Axes, impls: list[str], max_n: int):
     # Plot each implementation
     i = 0  # Consider hardcoding colormaps (since you already know then names)
     colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
-    all_runtimes = get_runtimes(impls, max_n)
+    all_runtimes = get_runtimes(impls, max_n, seed, density)
     for impl in impls:
         runtimes = [10e-9 * x for x in all_runtimes[impl]]
         ax.plot(inputs, runtimes, c=colors[i], ls="solid", marker="o", markersize=3)
@@ -147,7 +143,9 @@ def plot_runtime(ax: plt.Axes, impls: list[str], max_n: int):
         i += 1
 
 
-def plot_performance(ax: plt.Axes, impls: list[str], max_n: int):
+def plot_performance(
+    ax: plt.Axes, impls: list[str], max_n: int, seed: int, density: float
+):
     # Set labels
     ax.xaxis.label.set(text="Input Size (n)", size=8)
     ax.yaxis.label.set(
@@ -184,7 +182,7 @@ def plot_performance(ax: plt.Axes, impls: list[str], max_n: int):
     # Plot each implementation
     i = 0  # Consider hardcoding colormaps (since you already know then names)
     colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
-    all_performances = get_performances(impls, max_n)
+    all_performances = get_performances(impls, max_n, seed, density)
     for impl in impls:
         performances = all_performances[impl]
         ax.plot(inputs, performances, c=colors[i], ls="solid", marker="o", markersize=3)
@@ -203,7 +201,9 @@ def plot_performance(ax: plt.Axes, impls: list[str], max_n: int):
         i += 1
 
 
-def plot_roofline(ax: plt.Axes, impls: list[str], max_n: int):
+def plot_roofline(
+    ax: plt.Axes, impls: list[str], max_n: int, seed: int, density: float
+):
     # Set labels
     ax.xaxis.label.set(text="I(n) [ops / bytes]", size=8)
     ax.yaxis.label.set(
@@ -222,8 +222,9 @@ def plot_roofline(ax: plt.Axes, impls: list[str], max_n: int):
     ax.set_yscale("log", base=2)
 
     # Set ticks & grids
-    x_ticks = [2**x for x in range(-4, 12)]
-    y_ticks = [2**x for x in range(-8, 5)]
+    x_ticks = [2**x for x in range(-12, 5)]
+    y_ticks = [2**x for x in range(-14, 5)]
+
     ax.xaxis.set_ticks(x_ticks)
     ax.yaxis.set_ticks(y_ticks)
 
@@ -274,10 +275,9 @@ def plot_roofline(ax: plt.Axes, impls: list[str], max_n: int):
 
     colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
     i = 0
-    seed = randbelow(1_000_000)
     inputs = [n for n in range(2, max_n + 1)]
-    all_performances = get_performances(impls, max_n, seed)
-    all_ops = get_ops(impls, max_n, seed)
+    all_performances = get_performances(impls, max_n, seed, density)
+    all_ops = get_ops(impls, max_n, seed, density)
     for impl in impls:
         performances = all_performances[impl]
         ops = all_ops[impl]
@@ -327,9 +327,9 @@ def plot_roofline(ax: plt.Axes, impls: list[str], max_n: int):
         i += 1
 
 
-def save_plot(plot_type, curr_date):
+def save_plot(plot_type, name):
     plt.savefig(
-        f"out/plot_{curr_date}_{plot_type}.png",
+        f"out/plot_{name}_{plot_type}.png",
         format="png",
         dpi=300,
         bbox_inches="tight",
@@ -343,7 +343,9 @@ if __name__ == "__main__":
     curr_date = datetime.now().strftime("%m-%d_%H:%M")
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("-n", dest="max_n", default=16)
+    parser.add_argument("-n", "--max_n", dest="max_n", default=16)
+    parser.add_argument("-s", "--seed", dest="seed", default=randbelow(1_000_000))
+    parser.add_argument("-d", "--density", dest="density", default=0.5)
     parser.add_argument("-N", "--name", dest="name", default=curr_date)
     parser.add_argument(
         "-pt",
@@ -356,6 +358,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     max_n = int(args.max_n)
+    seed = int(args.seed)
+    density = float(args.density)
     name = str(args.name)
     plot_type = str(args.plot_type)
     impls = args.impls
@@ -363,20 +367,20 @@ if __name__ == "__main__":
     os.makedirs("out", exist_ok=True)
     match plot_type:
         case "all":
-            plot_runtime(init_plot(), impls, max_n)
+            plot_runtime(init_plot(), impls, max_n, seed, density)
             save_plot("runtime", name)
-            plot_performance(init_plot(), impls, max_n)
+            plot_performance(init_plot(), impls, max_n, seed, density)
             save_plot("performance", name)
-            plot_roofline(init_plot(), impls, max_n)
+            plot_roofline(init_plot(), impls, max_n, seed, density)
             save_plot("roofline", name)
         case "runtime":
-            plot_runtime(init_plot(), impls, max_n)
+            plot_runtime(init_plot(), impls, max_n, seed, density)
             save_plot(plot_type, name)
         case "performance":
-            plot_performance(init_plot(), impls, max_n)
+            plot_performance(init_plot(), impls, max_n, seed, density)
             save_plot(plot_type, name)
         case "roofline":
-            plot_roofline(init_plot(), impls, max_n)
+            plot_roofline(init_plot(), impls, max_n, seed, density)
             save_plot(plot_type, name)
         case _:
             print(

@@ -1,11 +1,10 @@
-#include "../header/solver_u64.h"
 #include "../cost.h"
+#include "../header/solver_u64.h"
 #include "../memory.h"
-#include "../utils/utils.h"
 #include "../tsc_x86.h"
+#include "../utils/utils.h"
 
 typedef result_t term_set_t;
-
 
 size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   size_t res = 0;
@@ -19,7 +18,7 @@ size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   return res;
 }
 
-result_t solve(const size_t n, const bool *f) {
+result_t solve(const size_t n, const bool *f, const bool verbose) {
   const size_t c = pow3(n);
   MEMORY_START("not_implicant", c);
   bool *not_implicant = (bool *)calloc(c, sizeof(bool));
@@ -43,7 +42,9 @@ result_t solve(const size_t n, const bool *f) {
         MEMORY_ACCESS(up3 + 2 * pow3(i) + down);
         MEMORY_ACCESS(up3 + 1 * pow3(i) + down);
         MEMORY_ACCESS(up3 + 0 * pow3(i) + down);
-        not_implicant[up3 + 2 * pow3(i) + down] = not_implicant[up3 + 1 * pow3(i) + down] || not_implicant[up3 + 0 * pow3(i) + down];
+        not_implicant[up3 + 2 * pow3(i) + down] =
+            not_implicant[up3 + 1 * pow3(i) + down] ||
+            not_implicant[up3 + 0 * pow3(i) + down];
       }
     }
   }
@@ -78,7 +79,8 @@ result_t solve(const size_t n, const bool *f) {
   term_set_t primes;
   primes.count = 0;
   size_t primes_allocated = 16;
-  primes.implicants = (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
+  primes.implicants =
+      (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
   for (size_t i = 0; i < pow3(n); i++) {
     if (!not_implicant[i] && !not_maximal[i]) {
       uint64_t vars = 0;
@@ -93,17 +95,21 @@ result_t solve(const size_t n, const bool *f) {
       }
       if (primes_allocated == primes.count) {
         primes_allocated *= 2;
-        primes.implicants = (implicant_t *)realloc(primes.implicants, sizeof(implicant_t) * primes_allocated);
+        primes.implicants = (implicant_t *)realloc(
+            primes.implicants, sizeof(implicant_t) * primes_allocated);
       }
-      primes.implicants[primes.count++] = (implicant_t) { .vars = vars, .dashes = dashes };
+      primes.implicants[primes.count++] =
+          (implicant_t){.vars = vars, .dashes = dashes};
     }
   }
 
   uint64_t final = start_tsc();
 
-  printf("%15s: %lu\n", "not_implicant", mid - start);
-  printf("%15s: %lu\n", "not_maximal", end - mid);
-  printf("%15s: %lu\n", "output", final - end);
+  if (verbose) {
+    printf("%15s: %lu\n", "not_implicant", mid - start);
+    printf("%15s: %lu\n", "not_maximal", end - mid);
+    printf("%15s: %lu\n", "output", final - end);
+  }
 
   return primes;
 }

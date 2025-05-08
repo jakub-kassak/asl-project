@@ -1,7 +1,8 @@
 #include "../header/solver_enum_arr.h"
 #include "../cost.h"
 
-static bool check_dashes_align(const size_t n, const implicant_t m1, const implicant_t m2) {
+static bool check_dashes_align(const size_t n, const implicant_t m1,
+                               const implicant_t m2) {
   for (size_t i = 0; i < n; i++) {
     ALGO_OP(1);
     if ((m1[i] == Dash) != (m2[i] == Dash)) {
@@ -11,7 +12,8 @@ static bool check_dashes_align(const size_t n, const implicant_t m1, const impli
   return true;
 }
 
-static bool check_minterm_difference(const size_t n, const implicant_t m1, const implicant_t m2) {
+static bool check_minterm_difference(const size_t n, const implicant_t m1,
+                                     const implicant_t m2) {
   size_t diff_bits = 0;
   for (size_t i = 0; i < n; i++) {
     ALGO_OP(1);
@@ -22,7 +24,8 @@ static bool check_minterm_difference(const size_t n, const implicant_t m1, const
   return diff_bits == 1;
 }
 
-static varval_t *merge_minterms(const size_t n, const implicant_t m1, const implicant_t m2) {
+static varval_t *merge_minterms(const size_t n, const implicant_t m1,
+                                const implicant_t m2) {
   varval_t *r = (varval_t *)malloc(sizeof(varval_t) * n);
   for (size_t i = 0; i < n; i++) {
     ALGO_OP(1);
@@ -35,7 +38,8 @@ static varval_t *merge_minterms(const size_t n, const implicant_t m1, const impl
   return r;
 }
 
-static bool terms_eq(const size_t n, const implicant_t t1, const implicant_t t2) {
+static bool terms_eq(const size_t n, const implicant_t t1,
+                     const implicant_t t2) {
   for (size_t i = 0; i < n; i++) {
     ALGO_OP(1);
     if (t1[i] != t2[i]) {
@@ -58,7 +62,8 @@ static result_t get_prime_implicants(const size_t n, term_set_t terms) {
     for (size_t j = i + 1; j < terms.count; j++) {
       const implicant_t m1 = terms.implicants[i];
       const implicant_t m2 = terms.implicants[j];
-      if (check_dashes_align(n, m1, m2) && check_minterm_difference(n, m1, m2)) {
+      if (check_dashes_align(n, m1, m2) &&
+          check_minterm_difference(n, m1, m2)) {
         const implicant_t merged = merge_minterms(n, m1, m2);
         bool present = false;
         for (size_t k = 0; k < result.count; k++) {
@@ -70,7 +75,8 @@ static result_t get_prime_implicants(const size_t n, term_set_t terms) {
         if (!present) {
           if (count_allocated == result.count) {
             count_allocated *= 2;
-            result.implicants = (implicant_t *)realloc(result.implicants, sizeof(implicant_t) * count_allocated);
+            result.implicants = (implicant_t *)realloc(
+                result.implicants, sizeof(implicant_t) * count_allocated);
           }
           result.implicants[result.count] = merged;
           result.count++;
@@ -95,7 +101,8 @@ static result_t get_prime_implicants(const size_t n, term_set_t terms) {
       if (!present) {
         if (count_allocated == result.count) {
           count_allocated *= 2;
-          result.implicants = (implicant_t *)realloc(result.implicants, sizeof(implicant_t) * count_allocated);
+          result.implicants = (implicant_t *)realloc(
+              result.implicants, sizeof(implicant_t) * count_allocated);
         }
         result.implicants[result.count] = terms.implicants[j];
         result.count++;
@@ -113,7 +120,7 @@ static result_t get_prime_implicants(const size_t n, term_set_t terms) {
   }
 }
 
-result_t solve(const size_t n, const bool *f) {
+result_t solve(const size_t n, const bool *f, const bool verbose) {
   term_set_t minterms;
   size_t c = 1 << n;
   minterms.count = 0;
@@ -122,7 +129,8 @@ result_t solve(const size_t n, const bool *f) {
       minterms.count++;
     }
   }
-  minterms.implicants = (implicant_t *) malloc(sizeof(implicant_t) * minterms.count);
+  minterms.implicants =
+      (implicant_t *)malloc(sizeof(implicant_t) * minterms.count);
   size_t nxt = 0;
   for (size_t i = 0; i < c; i++) {
     if (f[i]) {

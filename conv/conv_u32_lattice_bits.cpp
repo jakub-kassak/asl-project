@@ -1,6 +1,6 @@
 #include "../conv.hpp"
-#include "../utils/utils.h"
 #include "../tsc_x86.h"
+#include "../utils/utils.h"
 #include <cassert>
 #include <chrono>
 
@@ -8,7 +8,8 @@ extern "C" {
 #include "../dense/solver_u32_lattice_bits.h"
 }
 
-run_result run_solve(const size_t n, const std::vector<bool> &f) {
+run_result run_solve(const size_t n, const std::vector<bool> &f,
+                     const bool verbose) {
   assert(n <= 8 * sizeof(uint32_t));
 
   const size_t c = 1 << n;

@@ -5,17 +5,15 @@ static bool check_dashes_align(const implicant_t m1, const implicant_t m2) {
   return m1.dashes == m2.dashes;
 }
 
-static bool check_minterm_difference(const implicant_t m1, const implicant_t m2) {
+static bool check_minterm_difference(const implicant_t m1,
+                                     const implicant_t m2) {
   const uint64_t xr = m1.vars ^ m2.vars;
   return xr != 0 && (xr & (xr - 1)) == 0;
 }
 
 static implicant_t merge_minterms(const implicant_t m1, const implicant_t m2) {
   const uint64_t xr = m1.vars ^ m2.vars;
-  return (implicant_t) {
-    .vars = m1.vars & ~xr,
-    .dashes = m1.dashes | xr
-  };
+  return (implicant_t){.vars = m1.vars & ~xr, .dashes = m1.dashes | xr};
 }
 
 static bool terms_eq(const implicant_t t1, const implicant_t t2) {
@@ -33,7 +31,7 @@ static size_t bit_count(uint64_t v) {
   return c;
 }
 
-result_t solve(const size_t n, const bool *f) {
+result_t solve(const size_t n, const bool *f, const bool verbose) {
   term_set_t terms[n + 1];
   memset(terms, 0, sizeof(terms));
   size_t c = 1 << n;
@@ -43,17 +41,15 @@ result_t solve(const size_t n, const bool *f) {
     }
   }
   for (size_t i = 0; i <= n; i++) {
-    terms[i].implicants = (implicant_t *)malloc(sizeof(implicant_t) * terms[i].count);
+    terms[i].implicants =
+        (implicant_t *)malloc(sizeof(implicant_t) * terms[i].count);
   }
   size_t nxt[n + 1];
   memset(nxt, 0, sizeof(nxt));
   for (size_t v = 0; v < c; v++) {
     if (f[v]) {
       const size_t i = bit_count(v);
-      terms[i].implicants[nxt[i]] = (implicant_t){
-        .vars = v,
-        .dashes = 0
-      };
+      terms[i].implicants[nxt[i]] = (implicant_t){.vars = v, .dashes = 0};
       nxt[i]++;
     }
   }
@@ -61,7 +57,8 @@ result_t solve(const size_t n, const bool *f) {
   term_set_t primes;
   primes.count = 0;
   size_t primes_allocated = 16;
-  primes.implicants = (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
+  primes.implicants =
+      (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
 
   bool merged_something;
 
@@ -97,7 +94,9 @@ result_t solve(const size_t n, const bool *f) {
             if (!present) {
               if (merged_allocated[i] == merged[i].count) {
                 merged_allocated[i] *= 2;
-                merged[i].implicants = (implicant_t *)realloc(merged[i].implicants, sizeof(implicant_t) * merged_allocated[i]);
+                merged[i].implicants = (implicant_t *)realloc(
+                    merged[i].implicants,
+                    sizeof(implicant_t) * merged_allocated[i]);
               }
               merged[i].implicants[merged[i].count] = m;
               merged[i].count++;
@@ -114,7 +113,8 @@ result_t solve(const size_t n, const bool *f) {
         if (!merges[i][j]) {
           if (primes_allocated == primes.count) {
             primes_allocated *= 2;
-            primes.implicants = (implicant_t *)realloc(primes.implicants, sizeof(implicant_t) * primes_allocated);
+            primes.implicants = (implicant_t *)realloc(
+                primes.implicants, sizeof(implicant_t) * primes_allocated);
           }
           primes.implicants[primes.count] = terms[i].implicants[j];
           primes.count++;

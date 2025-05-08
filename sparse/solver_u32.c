@@ -4,17 +4,15 @@ static bool check_dashes_align(const implicant_t m1, const implicant_t m2) {
   return m1.dashes == m2.dashes;
 }
 
-static bool check_minterm_difference(const implicant_t m1, const implicant_t m2) {
+static bool check_minterm_difference(const implicant_t m1,
+                                     const implicant_t m2) {
   const uint32_t xr = m1.vars ^ m2.vars;
   return xr != 0 && (xr & (xr - 1)) == 0;
 }
 
 static implicant_t merge_minterms(const implicant_t m1, const implicant_t m2) {
   const uint32_t xr = m1.vars ^ m2.vars;
-  return (implicant_t) {
-    .vars = m1.vars & ~xr,
-    .dashes = m1.dashes | xr
-  };
+  return (implicant_t){.vars = m1.vars & ~xr, .dashes = m1.dashes | xr};
 }
 
 static bool terms_eq(const implicant_t t1, const implicant_t t2) {
@@ -46,7 +44,8 @@ static result_t get_prime_implicants(term_set_t terms) {
         if (!present) {
           if (count_allocated == result.count) {
             count_allocated *= 2;
-            result.implicants = (implicant_t *)realloc(result.implicants, sizeof(implicant_t) * count_allocated);
+            result.implicants = (implicant_t *)realloc(
+                result.implicants, sizeof(implicant_t) * count_allocated);
           }
           result.implicants[result.count] = merged;
           result.count++;
@@ -69,7 +68,8 @@ static result_t get_prime_implicants(term_set_t terms) {
       if (!present) {
         if (count_allocated == result.count) {
           count_allocated *= 2;
-          result.implicants = (implicant_t *)realloc(result.implicants, sizeof(implicant_t) * count_allocated);
+          result.implicants = (implicant_t *)realloc(
+              result.implicants, sizeof(implicant_t) * count_allocated);
         }
         result.implicants[result.count] = terms.implicants[j];
         result.count++;
@@ -83,7 +83,7 @@ static result_t get_prime_implicants(term_set_t terms) {
   }
 }
 
-result_t solve(const size_t n, const bool *f) {
+result_t solve(const size_t n, const bool *f, const bool verbose) {
   term_set_t minterms;
   size_t c = 1 << n;
   minterms.count = 0;
@@ -92,14 +92,12 @@ result_t solve(const size_t n, const bool *f) {
       minterms.count++;
     }
   }
-  minterms.implicants = (implicant_t *)malloc(sizeof(implicant_t) * minterms.count);
+  minterms.implicants =
+      (implicant_t *)malloc(sizeof(implicant_t) * minterms.count);
   size_t nxt = 0;
   for (uint32_t v = 0; v < c; v++) {
     if (f[v]) {
-      minterms.implicants[nxt] = (implicant_t){
-        .vars = v,
-        .dashes = 0
-      };
+      minterms.implicants[nxt] = (implicant_t){.vars = v, .dashes = 0};
       nxt++;
     }
   }
