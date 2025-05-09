@@ -4,6 +4,12 @@
 #include "../utils/utils.h"
 #include <immintrin.h>
 
+static inline uint64_t min(uint64_t a, uint64_t b) { return (a < b) ? a : b; }
+
+#define acc8(arr, i) *(((uint64_t *)((size_t)(arr) + ((i) / 8))))
+#define pext(a, mask)                                                          \
+  = ((uint64_t)_pext_u64((unsigned long long)(a), (unsigned long long)(mask)))
+
 typedef result_t term_set_t;
 
 /**
@@ -184,6 +190,50 @@ void print_bin(uint64_t val) {
   for (int i = 63; i >= 0; i--) {
     printf("%d", (int)((val >> i) & 1));
   }
+  printf("\n");
+}
+
+void merge_bit1(uint64_t dash_n, uint64_t bi, uint64_t body_sz, uint64_t block,
+                uint64_t *not_imp) {
+  for (uint64_t internal = 0; internal < body_sz; internal += 32) {
+    // load
+    size_t mask_sz = min(32, body_sz - internal);
+    size_t prev_id =
+        band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
+    int64_t rest = prev_id % 8 + 2 * mask_sz - 64;
+
+    uint64_t vals = acc8(not_imp, prev_id) >> prev_id % 8;
+    if (rest > 0) { // value was not byte aligned
+      uint64_t x = acc8(not_imp, prev_id + 1) << 64 - rest;
+      vals &= ~0 << 64 - rest;
+      vals |= x;
+    }
+
+    // compute
+    uint64_t dashed_holed = (vals & b_msk) | ((vals & ~b_msk) >> 1);
+    uint64_t mask = (1l << mask_sz) - 1;
+    uint64_t dashed = _pext_u64(dashed_holed, b_msk);
+    dashed &= mask;
+
+    // for (int i2 = 0; i2 < mask_sz; i2++) {
+    //   uint64_t zero_val = (vals >> 2 * i2) & 1;
+    //   uint64_t one_val = (vals >> 2 * i2 + 1) & 1;
+    //   uint64_t dash_val = (dashed >> i2) & 1;
+    //   printf("\t\t\t\t%d | %d = %d\n", zero_val, one_val, dash_val);
+    // }
+    // store
+    size_t curr_id =
+        band_start[dash_n + 1] + block * body_sz + internal; // 01-0-
+    uint64_t x = acc8(not_imp, curr_id);
+    acc8(not_imp, curr_id) &= ~(mask << curr_id % 8);
+    acc8(not_imp, curr_id) |= dashed << curr_id % 8;
+    // if (x != acc8(not_imp, curr_id)) {
+    //   print_bin(x);
+    //   print_bin(acc8(not_imp, curr_id));
+    //   continue;
+    // }
+  }
+  // printf("\n");
 }
 
 result_t solve(const size_t n, const bool *f, uint64_t *not_i,
@@ -202,6 +252,7 @@ result_t solve(const size_t n, const bool *f, uint64_t *not_i,
   for (uint64_t dashes = 0; dashes < n; dashes++) {
     MEMORY_MARKER("dashes");
     uint64_t body_sz = 1 << (n - 1 - dashes);
+    // printf("dashes: %d,\tbody_sz: %ld\n", dashes, body_sz);
 
     // Front index of dash added.
     for (int i = dashes; i < n; i++) {
@@ -209,9 +260,15 @@ result_t solve(const size_t n, const bool *f, uint64_t *not_i,
       size_t inner_block_count = block_count(i, dashes);
       size_t bit = 1 << (i - dashes);
       size_t mask = bit - 1;
-
+      // printf("\ti: %d,\tinner_block_count: %d,\tbit: %d\t\n", i, inner_block_count, bit);
+// 
       for (uint64_t bi = 0; bi < inner_block_count; bi++) {
         uint64_t block = block_count(i, dashes + 1) + bi;
+        // printf("\t\tbi: %d,\tblock: %d\n", bi, block);
+        if (bit == 1) {
+          merge_bit1(dashes, bi, body_sz, block, not_i);
+          continue;
+        }
 
         for (int internal = 0; internal < body_sz; internal++) {
           size_t split_internal = (internal & mask) | ((internal & ~mask) << 1);
