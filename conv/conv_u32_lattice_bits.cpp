@@ -5,7 +5,7 @@
 #include <chrono>
 
 extern "C" {
-#include "../dense/solver_u32_lattice_bits.h"
+#include "../header/solver_u32_lattice_bits.h"
 }
 
 run_result run_solve(const size_t n, const std::vector<bool> &f,
