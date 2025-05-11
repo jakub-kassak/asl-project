@@ -14,7 +14,7 @@ typedef result_t term_set_t;
  * (for each block of a dash alignment).
  */
 
-size_t inv_block_idx(int n, int k, size_t index);
+ uint64_t inv_block_idx(int n, int k, size_t index);
 
 static size_t **binom;
 static size_t *band_start;
@@ -57,7 +57,7 @@ size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   size_t k = count(n, dashes);
   size_t remaining = k;
   size_t block_index = 0;
-  u_int64_t body = vars;
+  uint64_t body = vars;
 
   for (int i = n - 1; i >= 0; i--) {
     if (remaining == i + 1) {
@@ -79,8 +79,8 @@ size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
 
 implicant_t inv_idx(int n, int k, size_t index) {
   size_t body_size = 1 << (n - k);
-  size_t dashes = inv_block_idx(n, k, index / body_size);
-  size_t body = index % body_size;
+  uint64_t dashes = inv_block_idx(n, k, index / body_size);
+  uint64_t body = index % body_size;
 
   for (int i = 0; i < n; i++) {
     if (dashes >> i & 1) {
@@ -113,7 +113,7 @@ size_t block_idx(int n, uint64_t dashes) {
   return index;
 }
 
-size_t inv_block_idx(int n, int k, size_t index) {
+uint64_t inv_block_idx(int n, int k, size_t index) {
   if (k == 0)
     return 0;
   if (k == n)
@@ -121,7 +121,7 @@ size_t inv_block_idx(int n, int k, size_t index) {
 
   if (binom[n - 1][k] <= index) {
     SUPPORT_OP(2);
-    return (1 << (n - 1)) +
+    return (1ULL << (n - 1)) +
            inv_block_idx(n - 1, k - 1, index - binom[n - 1][k]);
   } else {
     SUPPORT_OP(1);
@@ -132,7 +132,7 @@ size_t inv_block_idx(int n, int k, size_t index) {
 // Returns the next smallest dash:
 // 0--00-0, 0b10  => 0b10
 // 0--00-0, 0b100 => 0b1000
-size_t next_dash(size_t dashes, int index) {
+int next_dash(uint64_t dashes, int index) {
   while (index < 32 && !(dashes & (1 << index))) index += 1;
   return index;
 }
@@ -183,9 +183,9 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
         size_t block = block_count(i, dashes + 1) + bi;
         size_t body_size = 1 << (n - 1 - dashes);
 
-        for (int internal = 0; internal < body_size; internal++) {
-          size_t bit = 1 << (i - dashes);
-          size_t mask = bit - 1;
+        for (uint64_t internal = 0; internal < body_size; internal++) {
+          uint64_t bit = 1ULL << (i - dashes);
+          uint64_t mask = bit - 1;
           size_t split_internal = (internal & mask) | ((internal & ~mask) << 1);
 
           size_t dashed =
@@ -216,7 +216,7 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
 
     for (size_t bi = 0; bi < blocks; bi++) {
       MEMORY_MARKER("bi");
-      size_t dash_pattern = inv_block_idx(n, dashes, bi);
+      uint64_t dash_pattern = inv_block_idx(n, dashes, bi);
 
       int removed_dash_index = next_dash(dash_pattern, 0);
 
@@ -227,9 +227,9 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
 
         size_t body_size = 1 << (n - dashes);
 
-        for (int internal = 0; internal < body_size; internal++) {
-          size_t bit = 1 << (removed_dash_index - i);
-          size_t mask = bit - 1;
+        for (uint64_t internal = 0; internal < body_size; internal++) {
+          uint64_t bit = 1ULL << (removed_dash_index - i);
+          uint64_t mask = bit - 1;
           size_t split_internal = (internal & mask) | ((internal & ~mask) << 1);
 
           size_t dashed =
