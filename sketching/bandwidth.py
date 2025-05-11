@@ -28,7 +28,6 @@ def block_idx(term):
     
 
 def block_idx_inv(n, k, index):
-    print(n, k, index)
     if k == 0:
         if index > 0:
             print(f"bad index k: {index}")
@@ -132,7 +131,7 @@ test(10, 10)
 
 test(5, 3, printing=True)
 
-iterate(10)
+iterate(5)
 
 # Proportions of bandwidth
 for i in range(n+1):
