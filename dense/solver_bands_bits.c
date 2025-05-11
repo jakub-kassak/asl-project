@@ -218,12 +218,10 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
           MEMORY_ACCESS(dashed);
           ALGO_OP(1);
 
-          // printf("d, o, z before: %d, %d, %d\n", get(not_implicant, dashed), get(not_implicant, one), get(not_implicant, zero));
           set(
             not_implicant, dashed,
             get(not_implicant, one) || get(not_implicant, zero)
           );
-          // printf("d, o, z after: %d, %d, %d\n", get(not_implicant, dashed), get(not_implicant, one), get(not_implicant, zero));
         }
       }
     }
