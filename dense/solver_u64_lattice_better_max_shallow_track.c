@@ -21,7 +21,7 @@ size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   return res;
 }
 
-result_t solve(const size_t n, const bool *f, const bool /* verbose */) {
+result_t solve(const size_t n, const bool *f, const bool verbose) {
   uint64_t pow3[n + 1];
   pow3[0] = 1;
   for (size_t i = 0; i < n; i++) {
@@ -109,8 +109,10 @@ result_t solve(const size_t n, const bool *f, const bool /* verbose */) {
 
   uint64_t end = start_tsc();
 
-  printf("%15s: %lu\n", "not_implicant", mid - start);
-  printf("%15s: %lu\n", "not_maximal", end - mid);
+  if (verbose) {
+    printf("%15s: %lu\n", "not_implicant", mid - start);
+    printf("%15s: %lu\n", "not_maximal", end - mid);
+  }
 
   return primes;
 }
