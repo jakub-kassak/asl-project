@@ -70,6 +70,7 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
 
         mkf.write("CC = gcc\n")
         mkf.write("CXX = g++\n")
+        mkf.write("TIME_FLAGS = -DTIMING_ANALYSIS\n")
         mkf.write("COST_FLAGS = -DCOST_ANALYSIS\n")
         mkf.write("MMRY_FLAGS = -DMEMORY_ANALYSIS\n")
         mkf.write(f"SRC_DIR := {rel_src}\n\n")
@@ -104,7 +105,7 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
                 ("correctness.o", [
                  "$(SRC_DIR)/correctness.cpp", f"{build_dir}/generator.o"]),
                 ("measure_time.o", [
-                 "$(SRC_DIR)/measure.cpp", f"{build_dir}/generator.o"]),
+                 "$(SRC_DIR)/measure.cpp", f"{build_dir}/generator.o"], " $(TIME_FLAGS)"),
                 ("measure_cost.o", ["$(SRC_DIR)/measure.cpp",
                  f"{build_dir}/generator.o"], " $(COST_FLAGS)"),
                 ("measure_mmry.o", [
@@ -125,6 +126,7 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
                 compiler = "$(CXX)" if extension == "cpp" else "$(CC)"
                 solver_objs = [
                     (f"solver_{solver}.o", [src]),
+                    (f"time_solver_{solver}.o", [src], " $(TIME_FLAGS)"),
                     (f"cost_solver_{solver}.o", [src], " $(COST_FLAGS)"),
                     (f"mmry_solver_{solver}.o", [
                      src, "../memory.h"], " $(MMRY_FLAGS)"),
@@ -145,7 +147,7 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
                     (f"correctness_{solver}", [
                      f"{build_dir}/correctness.o", f"{build_dir}/generator.o", f"{build_dir}/solver_{solver}.o", conv_src], ""),
                     (f"timing_{solver}", [
-                     f"{build_dir}/measure_time.o", f"{build_dir}/generator.o", f"{build_dir}/solver_{solver}.o", conv_src], ""),
+                     f"{build_dir}/measure_time.o", f"{build_dir}/generator.o", f"{build_dir}/time_solver_{solver}.o", conv_src], ""),
                     (f"cost_{solver}", [f"{build_dir}/measure_cost.o", f"{build_dir}/generator.o",
                      f"{build_dir}/cost_solver_{solver}.o", conv_src], " $(COST_FLAGS)"),
                     (f"memory_{solver}", [f"{build_dir}/measure_mmry.o", f"{build_dir}/generator.o",

@@ -1,4 +1,5 @@
 #include <cstdlib>
+#include <cmath>
 #include <format>
 #include <iostream>
 #include <string>
@@ -9,9 +10,14 @@
 
 #include "cost.h"
 #include "memory.h"
+#include "timing.h"
 #include <unistd.h>
 
 operations global_operations = {.algo = 0, .support = 0};
+
+
+int timings_count = 0;
+timing timings[TIMING_CAPACITY];
 
 using std::cout, std::endl;
 
@@ -64,6 +70,8 @@ int main(int argc, char **argv) {
   if (COST_ACTIVE) {
     global_operations.algo = 0;
     global_operations.support = 0;
+  } else if(TIMING_ACTIVE) {
+    timings_count = 0;
   }
 
   const auto run_instance = run_solve(n, f, verbose);
@@ -86,6 +94,16 @@ int main(int argc, char **argv) {
                   run_instance.time_taken)
                   .count()
            << " nanoseconds" << endl;
+      cout << endl << "Internal measurements: " << timings_count << endl;
+      if (timings_count > 0) {
+        cout << timings[0].name << ": 0 (start)" << endl;
+      }
+      for (int i = 1; i < timings_count; i++ ){
+        uint64_t since_start = timings[i].time-timings[0].time;
+        uint64_t delta = timings[i].time-timings[i-1].time;
+
+        cout << timings[i].name << ": " << delta << "\t(log: "<< std::log(delta) << ",\tsince start:" << since_start << ")" <<endl;
+      }
     } else {
       cout << run_instance.cycles_taken << endl;
       cout << std::chrono::duration_cast<std::chrono::nanoseconds>(

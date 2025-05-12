@@ -1,7 +1,9 @@
-#include "../cost.h"
 #include "../header/solver_u64.h"
+#include "../cost.h"
 #include "../memory.h"
+#include "../timing.h"
 #include "../utils/utils.h"
+#include "../tsc_x86.h"
 
 typedef result_t term_set_t;
 
@@ -177,8 +179,10 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
   const size_t c = pow3(n);
   const size_t bytes = (c + 7) / 8;
 
+  TIMING_TRACK("start");
   MEMORY_START("not_implicant", c);
   uint8_t *not_implicant = (uint8_t *)calloc(bytes, sizeof(uint8_t));
+  TIMING_TRACK("calloc");
 
   for (size_t v = 0; v < (1 << n); v++) {
     ALGO_OP(1);
@@ -188,6 +192,7 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
   }
 
   for (int dashes = 0; dashes < n; dashes++) {
+    TIMING_TRACK("not_implicant");
     MEMORY_MARKER("dashes");
 
     // Front index of dash added.
@@ -232,6 +237,7 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
 
   MEMORY_START("not_maximal", c);
   for (int dashes = 1; dashes < n + 1; dashes++) {
+    TIMING_TRACK("not_maximal");
     MEMORY_MARKER("dashes");
     size_t blocks = binom[n][dashes];
 
@@ -278,6 +284,8 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
 
   MEMORY_DONE("not_maximal");
 
+  TIMING_TRACK("not_maximal done");
+
   term_set_t primes;
   primes.count = 0;
   size_t primes_allocated = 16;
@@ -298,6 +306,8 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
       }
     }
   }
+
+  TIMING_TRACK("final done");
 
   return primes;
 }
