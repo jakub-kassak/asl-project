@@ -92,10 +92,10 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
         for config_name, is_debug, build_dir in build_types:
             mkf.write(f"# Build configuration: {config_name}\n")
             if is_debug:
-                cflags = "-g -O0"
+                cflags = "-g -O0 -mbmi2"
                 cxxflags = "-g -O0 -std=c++20"
             else:
-                cflags = "-O3"
+                cflags = "-O3 -mbmi2"
                 cxxflags = "-std=c++20"
 
             # Shared C++ object files
