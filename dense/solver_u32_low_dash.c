@@ -8,16 +8,14 @@ typedef uint8_t u8;
 typedef uint64_t u64;
 typedef uint32_t u32;
 typedef __m256i vec;
-
-static inline uint64_t min(uint64_t a, uint64_t b) { return (a < b) ? a : b; }
+typedef result_t term_set_t;
 
 #define get8(arr, i) (((uint64_t *)((size_t)(arr) + ((i) / 8))))
 #define acc8(arr, i) *get8(arr, i)
 #define pext(a, mask)                                                          \
   = ((uint64_t)_pext_u64((unsigned long long)(a), (unsigned long long)(mask)))
 
-typedef result_t term_set_t;
-
+static inline uint64_t min(uint64_t a, uint64_t b) { return (a < b) ? a : b; }
 /**
  * Based on `solver_u64_bands.c`
  *
@@ -207,8 +205,8 @@ void print_bin(u64 val) {
   printf("\n");
 }
 
-static inline void merge_bit1(u64 dash_n, uint64_t bi, uint64_t body_sz,
-                              u64 block, uint64_t *not_imp, size_t bit_pow) {
+static inline void merge_bit1(u64 dash_n, u64 bi, uint64_t body_sz, u64 block,
+                              u64 *not_imp, size_t bit_pow) {
   for (u64 internal = 0; internal < body_sz; internal += 32) {
     // load
     size_t mask_sz = min(32, body_sz - internal);
@@ -238,9 +236,8 @@ static inline void merge_bit1(u64 dash_n, uint64_t bi, uint64_t body_sz,
   }
 }
 
-static inline void reduce_bit1(u64 dash_n, uint64_t bi, uint64_t body_sz,
-                               u64 block, uint64_t *not_imp, u64 *not_max,
-                               size_t bit_pow) {
+static inline void reduce_bit1(u64 dash_n, u64 bi, uint64_t body_sz, u64 block,
+                               u64 *not_imp, u64 *not_max, size_t bit_pow) {
   for (u64 internal = 0; internal < body_sz; internal += 32) {
     // load
     u64 mask_sz = min(32, body_sz - internal);
@@ -430,7 +427,7 @@ result_t solve(const size_t n, const bool *f, u64 *not_i, u64 *not_maximal) {
         size_t sub_block =
             block_idx(n, dash_pattern ^ (1 << removed_dash_index));
         size_t bit_pow = removed_dash_index - i;
-        size_t bit = 1 << bit_pow;
+        size_t bit = 1l << bit_pow;
 
         if (bit_pow <= 4) {
           reduce_bit1(dashes, bi, body_size, sub_block, not_i, not_maximal,
@@ -456,6 +453,7 @@ result_t solve(const size_t n, const bool *f, u64 *not_i, u64 *not_maximal) {
                 get(not_maximal, zero) | !get(not_i, dashed));
             set(not_maximal, one, get(not_maximal, one) | !get(not_i, dashed));
           }
+        }
 
         removed_dash_index = next_dash(dash_pattern, removed_dash_index + 1);
       }
