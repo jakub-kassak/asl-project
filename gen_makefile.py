@@ -95,7 +95,7 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
                 cflags = "-g -O0 -mbmi2 -mavx2"
                 cxxflags = "-g -O0 -std=c++20"
             else:
-                cflags = "-O3 -mbmi2"
+                cflags = "-O3 -mbmi2 -mavx2"
                 cxxflags = "-std=c++20"
 
             # Shared C++ object files
