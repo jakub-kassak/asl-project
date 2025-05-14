@@ -9,19 +9,18 @@
 typedef result_t term_set_t;
 
 /**
- * Based on `solver_u64_bands.c`
+ * Based on `solver_u64_bands_bits.c`
  *
- * Optimization: Replace operations on bools with operations on bits.
+ * Optimization: Perform vectorization when possible (n is big enough)
  */
 
-// From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline void set(uint8_t *arr, size_t i, bool val) {
-  ALGO_OP(7);
-  size_t id = i / 8;
-  size_t offset = i % 8;
-  arr[id] &= ~(1 << offset);
-  arr[id] |= val << offset;
-}
+// To create at runtime
+typedef union {
+  __m256i vec;
+  uint64_t arr[4];
+} m256i_union_t;
+
+const m256i_union_t ones = {.arr = {-1ULL, -1ULL, -1ULL, -1ULL}};
 
 // From Jakubs'`u32_lattice_bits` with slight modifications.
 static inline bool get(uint8_t *arr, size_t i) {
@@ -31,13 +30,14 @@ static inline bool get(uint8_t *arr, size_t i) {
   return 1 & (arr[id] >> offset);
 }
 
-// get(arr, 20)
-// id = 2
-// offset = 4
-// arr[2] = (23, 22, 21, 20, 19, 18, 17, 16)
-// arr[2] >> 4 = (0, ... , 0, 23, 22, 21, 20) & (0, ... 0, 1) = (0, ..., 0, 1)
-
-uint64_t inv_block_idx(int n, int k, size_t index);
+// From Jakubs'`u32_lattice_bits` with slight modifications.
+static inline void set(uint8_t *arr, size_t i, bool val) {
+  ALGO_OP(7);
+  size_t id = i / 8;
+  size_t offset = i % 8;
+  arr[id] &= ~(1 << offset);
+  arr[id] |= val << offset;
+}
 
 static size_t **binom;
 static size_t *band_start;
@@ -71,6 +71,7 @@ size_t count(const size_t n, size_t dashes) {
   return c;
 }
 
+// Get index of minterm (vars)
 size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   if (dashes == 0) {
     // Short cut for inserting.
@@ -100,22 +101,7 @@ size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   return block_index * p + ((p - 1) & body);
 }
 
-implicant_t inv_idx(int n, int k, size_t index) {
-  size_t body_size = 1 << (n - k);
-  uint64_t dashes = inv_block_idx(n, k, index / body_size);
-  uint64_t body = index % body_size;
-
-  for (int i = 0; i < n; i++) {
-    if (dashes >> i & 1) {
-      size_t mask = (1 << i) - 1;
-
-      body = (body & mask) | ((body & ~mask) << 1);
-    }
-  }
-
-  return (implicant_t){.dashes = dashes, .vars = body};
-}
-
+// Return block id given num_dashes
 size_t block_idx(int n, uint64_t dashes) {
   size_t index = 0;
   size_t k = count(n, dashes);
@@ -136,6 +122,7 @@ size_t block_idx(int n, uint64_t dashes) {
   return index;
 }
 
+// Return block given band (k) and index
 uint64_t inv_block_idx(int n, int k, size_t index) {
   if (k == 0)
     return 0;
@@ -152,11 +139,30 @@ uint64_t inv_block_idx(int n, int k, size_t index) {
   }
 }
 
+// Return minterm given index
+implicant_t inv_idx(int n, int k, size_t index) {
+  size_t body_size = 1 << (n - k);
+  uint64_t dashes = inv_block_idx(n, k, index / body_size);
+  uint64_t body = index % body_size;
+
+  for (int i = 0; i < n; i++) {
+    if (dashes >> i & 1) {
+      size_t mask = (1 << i) - 1;
+
+      body = (body & mask) | ((body & ~mask) << 1);
+    }
+  }
+
+  return (implicant_t){.dashes = dashes, .vars = body};
+}
+
+int is_dash(uint64_t dashes, int index) { return (dashes & (1 << index)); }
+
 // Returns the index of the next smallest dash from the given index:
 // (0--00-0, 0b10)  => 0b10
 // (0--00-0, 0b100) => 0b1000
 int next_dash(uint64_t dashes, int index) {
-  while (index < 32 && !(dashes & (1 << index))) index += 1;
+  while (index < 32 && !is_dash(dashes, index)) index += 1;
   return index;
 }
 
@@ -179,28 +185,76 @@ void print_implicant(implicant_t imp, int n) {
   }
 }
 
-// xxx 0 (inner_block)
-// OR
-// xxx 1 (inner_block---at least )
-static inline void merge_bit_high(uint8_t *not_implicant, uint64_t dashes,
-                                  uint64_t body_size, uint64_t i, uint64_t bi,
-                                  uint64_t block) {
-  uint64_t offset = 1 << (i - dashes);
-  for (uint64_t j = 0; j < (i - dashes + 1) - 8; j += 1) {
-    // Calculating indices
-    uint64_t zero_index = band_start[dashes] + bi * body_size * 2 + j * 256;
-    uint64_t one_index = zero_index + offset;
-    uint64_t dashed_index = band_start[dashes + 1] + block * body_size;
+static inline void merge_bit_high(uint8_t *not_implicant, uint64_t n,
+                                  uint64_t dashes, uint64_t dashed_bs,
+                                  uint64_t i, uint64_t bi,
+                                  uint64_t dashed_block) {
 
-    // Getting dashed term
-    __m256i zero =
-        _mm256_loadu_si256((__m256i *)(not_implicant + zero_index / 8));
-    __m256i one =
-        _mm256_loadu_si256((__m256i *)(not_implicant + one_index / 8));
-    __m256i dashed = _mm256_or_si256(zero, one);
+  uint64_t inner_offset = 1 << (i - dashes);
+  uint64_t outer_offset = inner_offset * 2;
+  // Loop through the bits before i
+  for (int j = 0; j < 1 << (n - i); j++) {
+    // Loop through bits after i (inner body)
+    for (int k = 0; k < 1 << (i - dashes - 8); k += 1) {
+      // Calculating indices
+      uint64_t dashed_index = band_start[dashes + 1] +
+                              dashed_block * dashed_bs + j * inner_offset +
+                              k * 256;
+      uint64_t zero_index =
+          band_start[dashes] + bi * dashed_bs * 2 + k * 256 + j * outer_offset;
+      uint64_t one_index = zero_index + inner_offset;
 
-    // Storing to not_implicant
-    _mm256_storeu_si256((__m256i *)(not_implicant + dashed_index / 8), dashed);
+      // Getting dashed term
+      __m256i zero =
+          _mm256_loadu_si256((__m256i *)(not_implicant + zero_index / 8));
+      __m256i one =
+          _mm256_loadu_si256((__m256i *)(not_implicant + one_index / 8));
+      __m256i dashed = _mm256_or_si256(zero, one);
+
+      // Storing to not_implicant
+      _mm256_storeu_si256((__m256i *)(not_implicant + dashed_index / 8),
+                          dashed);
+    }
+  }
+}
+
+static inline void remove_bit_high(uint8_t *not_maximal, uint8_t *not_implicant,
+                                   uint64_t n, uint64_t dashes,
+                                   uint64_t dashed_bs, uint64_t bi, uint64_t i,
+                                   uint64_t sub_block) {
+
+  uint64_t inner_offset = 1 << (i - dashes + 1);
+  uint64_t outer_offset = inner_offset * 2;
+  // Loop through the bits before i
+  for (int j = 0; j < 1 << (n - i); j++) {
+    // Loop through bits after i (inner body)
+    for (int k = 0; k < 1 << ((i - dashes + 1) - 8); k += 1) {
+      // Calculating indices
+      uint64_t dashed_index =
+          band_start[dashes] + bi * dashed_bs + j * inner_offset + k * 256;
+      uint64_t zero_index = band_start[dashes - 1] + sub_block * dashed_bs * 2 +
+                            k * 256 + j * outer_offset;
+      uint64_t one_index = zero_index + inner_offset;
+
+      // Getting dashed term
+      __m256i dashed =
+          _mm256_loadu_si256((__m256i *)(not_implicant + dashed_index / 8));
+      __m256i zero =
+          _mm256_loadu_si256((__m256i *)(not_maximal + zero_index / 8));
+      __m256i one =
+          _mm256_loadu_si256((__m256i *)(not_maximal + one_index / 8));
+
+      // NOT into OR
+      __m256i dashed_flipped = _mm256_xor_si256(dashed, ones.vec);
+      __m256i zero_updated = _mm256_or_si256(dashed_flipped, zero);
+      __m256i one_updated = _mm256_or_si256(dashed_flipped, one);
+
+      // Storing to not_maximal
+      _mm256_storeu_si256((__m256i *)(not_maximal + zero_index / 8),
+                          zero_updated);
+      _mm256_storeu_si256((__m256i *)(not_maximal + one_index / 8),
+                          one_updated);
+    }
   }
 }
 
@@ -230,7 +284,7 @@ result_t solve(const uint64_t n, const bool *f, const bool verbose) {
     uint64_t body_size = 1 << (n - 1 - dashes);
 
     // Iterating through positions to insert
-    for (int i = dashes; i < n; i++) {
+    for (uint64_t i = dashes; i < n; i++) {
       MEMORY_MARKER("i");
       // Iterate all combinations with the new dash at i position
       uint64_t inner_block_count = block_count(i, dashes);
@@ -239,9 +293,10 @@ result_t solve(const uint64_t n, const bool *f, const bool verbose) {
       uint64_t mask = bit - 1;
       for (uint64_t bi = 0; bi < inner_block_count; bi++) {
         MEMORY_MARKER("bi");
-        uint64_t block = block_count(i, dashes + 1) + bi;
+        uint64_t dashed_block = block_count(i, dashes + 1) + bi;
         if (bit_pow >= 8) {
-          merge_bit_high(not_implicant, dashes, body_size, i, bi, block);
+          merge_bit_high(not_implicant, n, dashes, body_size, i, bi,
+                         dashed_block);
           continue;
         }
 
@@ -250,8 +305,8 @@ result_t solve(const uint64_t n, const bool *f, const bool verbose) {
               (internal & mask) | ((internal & ~mask) << 1);
 
           // split_internal = offset of internal
-          uint64_t dashed =
-              band_start[dashes + 1] + block * body_size + internal; // 01[-]0-
+          uint64_t dashed = band_start[dashes + 1] + dashed_block * body_size +
+                            internal; // 01[-]0-
           uint64_t zero = band_start[dashes] + bi * body_size * 2 +
                           split_internal; // 01[0]0-
           uint64_t one = band_start[dashes] + bi * body_size * 2 +
@@ -273,27 +328,42 @@ result_t solve(const uint64_t n, const bool *f, const bool verbose) {
   uint8_t *not_maximal = (uint8_t *)calloc(bytes, sizeof(uint8_t));
 
   MEMORY_START("not_maximal", c);
+  // Current dashes (band)
   for (int dashes = 1; dashes < n + 1; dashes++) {
     TIMING_TRACK("not_maximal");
     MEMORY_MARKER("dashes");
     size_t blocks = binom[n][dashes];
+    size_t body_size = 1 << (n - dashes);
 
+    // Going through blocks
     for (size_t bi = 0; bi < blocks; bi++) {
       MEMORY_MARKER("bi");
       uint64_t dash_pattern = inv_block_idx(n, dashes, bi);
-
       int removed_dash_index = next_dash(dash_pattern, 0);
 
-      // consider all options to remove the dash
-      for (int i = 0; i < dashes; i++) {
-        size_t sub_block =
-            block_idx(n, dash_pattern ^ (1 << removed_dash_index));
+      // TODO: most likely this can be improved..
+      int counter = 1;
+      while (!is_dash(dash_pattern, n - counter)) {
+        counter++;
+      }
+      int first_dash_index = n - counter;
 
-        size_t body_size = 1 << (n - dashes);
+      if (first_dash_index - dashes + 1 >= 8) {
+        remove_bit_high(not_maximal, not_implicant, n, dashes, body_size, bi,
+                        first_dash_index,
+                        block_idx(n, dash_pattern ^ (1 << first_dash_index)));
+        continue;
+      }
+
+      // Consider all options to remove the dash
+      for (int i = 0; i < dashes; i++) {
+        // HOW IS IT HERE AND EVERYTHING WORKS?
+        uint64_t sub_block =
+            block_idx(n, dash_pattern ^ (1 << removed_dash_index));
+        uint64_t bit = 1ULL << (removed_dash_index - i);
+        uint64_t mask = bit - 1;
 
         for (uint64_t internal = 0; internal < body_size; internal++) {
-          uint64_t bit = 1ULL << (removed_dash_index - i);
-          uint64_t mask = bit - 1;
           size_t split_internal = (internal & mask) | ((internal & ~mask) << 1);
 
           size_t dashed =
