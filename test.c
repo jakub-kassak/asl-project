@@ -149,7 +149,4 @@ int main() {
     u64 y = _pdep_u64(x, b_msk[i]);
     print_bin(y);
   }
-
-  x = ( 1UL << 64 ) - 1UL;
-  print_bin(x);
 }
