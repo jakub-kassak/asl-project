@@ -253,27 +253,11 @@ static inline void reduce_bit1(u64 dash_n, uint64_t bi, uint64_t body_sz,
     u64 dep2 = dep | (dep << (1l << bit_pow));
     u64 mask = mask_sz < 32 ? (1UL << (mask_sz * 2)) - 1 : UINT64_MAX;
     u64 dep3 = ~dep2 & mask;
-    if (mask == 0)
-      printf("mask_sz: %lu", mask_sz);
 
     // store
     size_t prev_id =
         band_start[dash_n - 1] + block * body_sz * 2 + 2 * internal; // 0100-
-    printf("dashes: ");
-    print_bin(dashes_masked);
-    printf("dep:    ");
-    print_bin(dep);
-    printf("dep2:   ");
-    print_bin(dep2);
-    printf("mask:   ");
-    print_bin(mask);
-    printf("dep3:   ");
-    print_bin(dep3);
-    printf("before: ");
-    print_bin(acc8(not_max, prev_id));
     acc8(not_max, prev_id) |= dep3 << prev_id % 8;
-    printf("after:  ");
-    print_bin(acc8(not_max, prev_id));
   }
 }
 
@@ -408,10 +392,10 @@ result_t solve(const size_t n, const bool *f, u64 *not_i, u64 *not_maximal) {
           merge_bit1(dashes, bi, body_sz, block, not_i, bit_pow);
           continue;
         }
-        if (bit_pow == 3) {
-          merge_bit3(dashes, bi, body_sz, block, not_i, bit_pow);
-          continue;
-        }
+        // if (bit_pow == 3) {
+        //   merge_bit3(dashes, bi, body_sz, block, not_i, bit_pow);
+        //   continue;
+        // }
 
         for (int internal = 0; internal < body_sz; internal++) {
           size_t split_internal = (internal & mask) | ((internal & ~mask) << 1);
@@ -467,16 +451,11 @@ result_t solve(const size_t n, const bool *f, u64 *not_i, u64 *not_maximal) {
             u64 dash_val = get(not_i, dashed);
             u64 zero_val = get(not_maximal, zero);
             u64 one_val = get(not_maximal, one);
-            printf("%d: %lu -> %lu, %lu\n", internal, dash_val, zero_val,
-                   one_val);
-            if (zero_val != (zero_val | !dash_val) && bit_pow <= 4)
-              printf("\n");
 
             set(not_maximal, zero,
                 get(not_maximal, zero) | !get(not_i, dashed));
             set(not_maximal, one, get(not_maximal, one) | !get(not_i, dashed));
           }
-        }
 
         removed_dash_index = next_dash(dash_pattern, removed_dash_index + 1);
       }
