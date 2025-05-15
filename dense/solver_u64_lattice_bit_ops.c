@@ -34,7 +34,7 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
 
   const size_t c = pow3[n];
   MEMORY_START("not_implicant", c);
-  uint64_t *not_implicant = calloc(pow3[n - trits_in_block], sizeof(uint64_t) * 4);
+  uint64_t *implicant = calloc(pow3[n - trits_in_block], sizeof(uint64_t) * 4);
 
   uint64_t start = start_tsc();
 
@@ -42,8 +42,8 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
     const size_t high3 = idx(n - trits_in_block, v_high, 0);
     for (size_t v_low = 0; v_low < (1 << trits_in_block); v_low++) {
       const size_t low3 = idx(trits_in_block, v_low, 0);
-      if (!f[(v_high << trits_in_block) | v_low]) {
-         not_implicant[4 * high3 + low3 / 64] |= (1ULL << (low3 % 64));
+      if (f[(v_high << trits_in_block) | v_low]) {
+         implicant[4 * high3 + low3 / 64] |= (1ULL << (low3 % 64));
       }
     }
   }
@@ -60,9 +60,9 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
           assert(bit_idx_in0 < 256);
           assert(bit_idx_in1 < 256);
           assert(bit_idx_res < 256);
-          not_implicant[4 * up3 + bit_idx_res / 64] |=
-            (((not_implicant[4 * up3 + bit_idx_in0 / 64] >> (bit_idx_in0 % 64)) & 1)
-            | ((not_implicant[4 * up3 + bit_idx_in1 / 64] >> (bit_idx_in1 % 64)) & 1)) << (bit_idx_res % 64);
+          implicant[4 * up3 + bit_idx_res / 64] |=
+            (((implicant[4 * up3 + bit_idx_in0 / 64] >> (bit_idx_in0 % 64)) & 1)
+            & ((implicant[4 * up3 + bit_idx_in1 / 64] >> (bit_idx_in1 % 64)) & 1)) << (bit_idx_res % 64);
         }
       }
     }
@@ -71,10 +71,10 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
     for (size_t up = 0; up < (1 << (n - trits_in_block - 1 - i)); up++) {
       const size_t up3 = idx(n - trits_in_block, up << (i + 1), 0);
       for (size_t down = 0; down < pow3[i]; down++) {
-        not_implicant[4 * (up3 + 2 * pow3[i] + down) + 0] = not_implicant[4 * (up3 + 1 * pow3[i] + down) + 0] | not_implicant[4 * (up3 + 0 * pow3[i] + down) + 0];
-        not_implicant[4 * (up3 + 2 * pow3[i] + down) + 1] = not_implicant[4 * (up3 + 1 * pow3[i] + down) + 1] | not_implicant[4 * (up3 + 0 * pow3[i] + down) + 1];
-        not_implicant[4 * (up3 + 2 * pow3[i] + down) + 2] = not_implicant[4 * (up3 + 1 * pow3[i] + down) + 2] | not_implicant[4 * (up3 + 0 * pow3[i] + down) + 2];
-        not_implicant[4 * (up3 + 2 * pow3[i] + down) + 3] = not_implicant[4 * (up3 + 1 * pow3[i] + down) + 3] | not_implicant[4 * (up3 + 0 * pow3[i] + down) + 3];
+        implicant[4 * (up3 + 2 * pow3[i] + down) + 0] = implicant[4 * (up3 + 1 * pow3[i] + down) + 0] & implicant[4 * (up3 + 0 * pow3[i] + down) + 0];
+        implicant[4 * (up3 + 2 * pow3[i] + down) + 1] = implicant[4 * (up3 + 1 * pow3[i] + down) + 1] & implicant[4 * (up3 + 0 * pow3[i] + down) + 1];
+        implicant[4 * (up3 + 2 * pow3[i] + down) + 2] = implicant[4 * (up3 + 1 * pow3[i] + down) + 2] & implicant[4 * (up3 + 0 * pow3[i] + down) + 2];
+        implicant[4 * (up3 + 2 * pow3[i] + down) + 3] = implicant[4 * (up3 + 1 * pow3[i] + down) + 3] & implicant[4 * (up3 + 0 * pow3[i] + down) + 3];
       }
     }
   }
@@ -96,9 +96,9 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
           assert(bit_idx_out1 < 256);
           assert(bit_idx_src < 256);
           not_maximal[4 * up + bit_idx_out0 / 64] |=
-            ((~not_implicant[4 * up + bit_idx_src / 64] >> (bit_idx_src % 64)) & 1) << (bit_idx_out0 % 64);
+            ((implicant[4 * up + bit_idx_src / 64] >> (bit_idx_src % 64)) & 1) << (bit_idx_out0 % 64);
           not_maximal[4 * up + bit_idx_out1 / 64] |=
-            ((~not_implicant[4 * up + bit_idx_src / 64] >> (bit_idx_src % 64)) & 1) << (bit_idx_out1 % 64);
+            ((implicant[4 * up + bit_idx_src / 64] >> (bit_idx_src % 64)) & 1) << (bit_idx_out1 % 64);
         }
       }
     }
@@ -107,14 +107,14 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
     for (size_t up = 0; up < pow3[n - trits_in_block - 1 - i]; up++) {
       const size_t up3 = up * pow3[i + 1];
       for (size_t down = 0; down < pow3[i]; down++) {
-        not_maximal[4 * (up3 + 0 * pow3[i] + down) + 0] |= ~not_implicant[4 * (up3 + 2 * pow3[i] + down) + 0];
-        not_maximal[4 * (up3 + 1 * pow3[i] + down) + 0] |= ~not_implicant[4 * (up3 + 2 * pow3[i] + down) + 0];
-        not_maximal[4 * (up3 + 0 * pow3[i] + down) + 1] |= ~not_implicant[4 * (up3 + 2 * pow3[i] + down) + 1];
-        not_maximal[4 * (up3 + 1 * pow3[i] + down) + 1] |= ~not_implicant[4 * (up3 + 2 * pow3[i] + down) + 1];
-        not_maximal[4 * (up3 + 0 * pow3[i] + down) + 2] |= ~not_implicant[4 * (up3 + 2 * pow3[i] + down) + 2];
-        not_maximal[4 * (up3 + 1 * pow3[i] + down) + 2] |= ~not_implicant[4 * (up3 + 2 * pow3[i] + down) + 2];
-        not_maximal[4 * (up3 + 0 * pow3[i] + down) + 3] |= ~not_implicant[4 * (up3 + 2 * pow3[i] + down) + 3];
-        not_maximal[4 * (up3 + 1 * pow3[i] + down) + 3] |= ~not_implicant[4 * (up3 + 2 * pow3[i] + down) + 3];
+        not_maximal[4 * (up3 + 0 * pow3[i] + down) + 0] |= implicant[4 * (up3 + 2 * pow3[i] + down) + 0];
+        not_maximal[4 * (up3 + 1 * pow3[i] + down) + 0] |= implicant[4 * (up3 + 2 * pow3[i] + down) + 0];
+        not_maximal[4 * (up3 + 0 * pow3[i] + down) + 1] |= implicant[4 * (up3 + 2 * pow3[i] + down) + 1];
+        not_maximal[4 * (up3 + 1 * pow3[i] + down) + 1] |= implicant[4 * (up3 + 2 * pow3[i] + down) + 1];
+        not_maximal[4 * (up3 + 0 * pow3[i] + down) + 2] |= implicant[4 * (up3 + 2 * pow3[i] + down) + 2];
+        not_maximal[4 * (up3 + 1 * pow3[i] + down) + 2] |= implicant[4 * (up3 + 2 * pow3[i] + down) + 2];
+        not_maximal[4 * (up3 + 0 * pow3[i] + down) + 3] |= implicant[4 * (up3 + 2 * pow3[i] + down) + 3];
+        not_maximal[4 * (up3 + 1 * pow3[i] + down) + 3] |= implicant[4 * (up3 + 2 * pow3[i] + down) + 3];
       }
     }
   }
@@ -128,7 +128,7 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
   primes.implicants = (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
   for (size_t i = 0; i < pow3[n - trits_in_block]; i++) {
     for (size_t j = 0; j < pow3[trits_in_block]; j++) {
-      if (!(not_implicant[i * 4 + j / 64] & (1ULL << (j % 64))) && !(not_maximal[i * 4 + j / 64] & (1ULL << (j % 64)))) {
+      if ((implicant[i * 4 + j / 64] & (1ULL << (j % 64))) && !(not_maximal[i * 4 + j / 64] & (1ULL << (j % 64)))) {
         uint64_t vars = 0;
         uint64_t dashes = 0;
         size_t r = i * pow3[trits_in_block] + j;
