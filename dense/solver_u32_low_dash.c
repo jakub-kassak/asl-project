@@ -4,6 +4,9 @@
 #include "../utils/utils.h"
 #include <immintrin.h>
 
+// potentially unsafe; remove promptly
+// COMPILE_FLAGS(-fpermissive)
+
 typedef uint8_t u8;
 typedef uint64_t u64;
 typedef uint32_t u32;

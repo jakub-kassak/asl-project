@@ -17,12 +17,13 @@ SRC_DIR = "."
 MAKEFILE_PATH = "build/Makefile"
 
 
-# Returns a list of tuples (impl_dir, solver_name, conv_name, extension).
+# Returns a list of tuples (impl_dir, solver_name, conv_name, extension, flags).
 def find_solvers(impl_dirs):
     solver_filename_regex = re.compile(
         r"^solver_(?P<solver>\w+)\.(?P<extension>c(pp)?)$"
     )
     include_directive_regex = re.compile(r'#include\s+".*solver_(?P<conv>\w+)\.h(pp)?"')
+    compile_flags_regex = re.compile(r'COMPILE_FLAGS\((?P<flags>[^)]*)\)')
     solvers = []
     for impl_dir in impl_dirs:
         for fname in os.listdir(impl_dir):
@@ -32,6 +33,7 @@ def find_solvers(impl_dirs):
             solver = m.group("solver")
             extension = m.group("extension")
             conv = None
+            flags = ""
             path = os.path.join(impl_dir, fname)
             with open(path, "r") as f:
                 for line in f:
@@ -39,8 +41,15 @@ def find_solvers(impl_dirs):
                     if im:
                         conv = im.group("conv")
                         break
+            with open(path, "r") as f:
+                for line in f:
+                    im = compile_flags_regex.search(line)
+                    if im:
+                        flags = im.group("flags")
+                        break
+
             if conv:
-                solvers.append((impl_dir, solver, conv, extension))
+                solvers.append((impl_dir, solver, conv, extension, flags))
             else:
                 sys.stderr.write(f"Warning: no recognizable #include in {fname}\n")
     return solvers
@@ -134,7 +143,7 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
 
             # Solver object files
             mkf.write(f"# Solver object files for {config_name}\n")
-            for impl_dir, solver, _, extension in solvers:
+            for impl_dir, solver, _, extension, solver_flags in solvers:
                 src = os.path.join(rel_impl(impl_dir), f"solver_{solver}.{extension}")
                 compiler = "$(CXX)" if extension == "cpp" else "$(CC)"
                 solver_objs = [
@@ -148,11 +157,11 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
                     extra_flags = extra[0] if extra else ""
                     order_only = f" | {build_dir}" if build_dir != "." else ""
                     mkf.write(f"{build_dir}/{obj}: {dep_str}{order_only}\n")
-                    mkf.write(f"\t{compiler} {cflags}{extra_flags} -c $< -o $@\n")
+                    mkf.write(f"\t{compiler} {cflags}{extra_flags} {solver_flags} -c $< -o $@\n")
 
             # Executables
             targets = []
-            for _, solver, conv, _ in solvers:
+            for _, solver, conv, _, _ in solvers:
                 conv_src = os.path.join(rel_conv, f"conv_{conv}.cpp")
                 execs = [
                     (
