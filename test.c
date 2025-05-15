@@ -70,8 +70,62 @@ static inline vec mask256(u64 i) {
   return d;
 }
 
-void vectors() {
-  // Example usage of the functions
+void shifts() {
+  u8 arr[32] = {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15,
+                16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31};
+  vec v = _mm256_loadu_si256((const __m256i *)arr);
+  print_m256i_hex(v, "v");
+
+  static const u8 shift_right[4][32] = {
+      // bit_pow == 3 (shift = 1)
+      {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0,
+       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0},
+      // bit_pow == 4 (shift = 2)
+      {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1,
+       2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1},
+      // bit_pow == 5 (shift = 4)
+      {4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3,
+       4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3},
+      // bit_pow == 6 (shift = 8)
+      {8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7,
+       8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7},
+  };
+
+  static const u8 shift_left[4][32] = {
+      // bit_pow == 3 (shift = 1)
+      {15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+       15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14},
+      // bit_pow == 4 (shift = 2)
+      {14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
+       14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13},
+      // bit_pow == 5 (shift = 4)
+      {12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+       12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11},
+      // bit_pow == 6 (shift = 8)
+      {8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7,
+       8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7},
+  };
+  vec v1 = _mm256_srli_si256(v, 1);
+  vec v2 = _mm256_srli_si256(v, 2);
+  vec v3 = _mm256_srli_si256(v, 4);
+  vec v4 = _mm256_srli_si256(v, 8);
+
+  vec v1s = _mm256_shuffle_epi8(v, _mm256_lddqu_si256((vec*)&shift_right[0][0]));
+  vec v2s = _mm256_shuffle_epi8(v, _mm256_lddqu_si256((vec*)&shift_right[1][0]));
+  vec v3s = _mm256_shuffle_epi8(v, _mm256_lddqu_si256((vec*)&shift_right[2][0]));
+  vec v4s = _mm256_shuffle_epi8(v, _mm256_lddqu_si256((vec*)&shift_right[3][0]));
+  print_m256i_hex(v1, "v1");
+  print_m256i_hex(v1s, "v1s");
+  print_m256i_hex(v2, "v2");
+  print_m256i_hex(v2s, "v2s");
+  print_m256i_hex(v3, "v3");
+  print_m256i_hex(v3s, "v3s");
+  print_m256i_hex(v4, "v4");
+  print_m256i_hex(v4s, "v4s");
+  return;
+}
+
+void vectors() { // Example usage of the functions
   u8 arr[32] = {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15,
                 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31};
   u8 arr2[32] = {32,  64,  96,  128, 160, 192, 224, 256, 288, 320, 352,
@@ -93,14 +147,14 @@ void vectors() {
   print_m256i_hex(v5, "v5");
   print_m256i_hex(v6, "v6");
 
-  vec mask = _mm256_setr_epi8(
-      0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF,
-      0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF,
-      0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF);
-  mask = _mm256_setr_epi8(
-      0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF,
-      0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF,
-      0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF);
+  vec mask = _mm256_setr_epi8(0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF,
+                              0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF,
+                              0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF,
+                              0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF);
+  mask = _mm256_setr_epi8(0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00,
+                          0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00,
+                          0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF,
+                          0xFF, 0x00, 0x00, 0xFF, 0xFF);
   print_m256i_hex(mask, "mask");
   vec v7 = _mm256_andnot_si256(mask, v5);
   vec v8 = _mm256_and_si256(mask, v6);
@@ -144,6 +198,7 @@ void print_bin(uint64_t val) {
 }
 
 int main() {
+  shifts();
   vectors();
   return 0;
   const uint64_t b_msk[] = {
