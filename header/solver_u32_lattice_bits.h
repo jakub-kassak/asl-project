@@ -12,5 +12,5 @@ typedef struct {
   implicant_t *implicants;
 } result_t;
 
-result_t solve(size_t n, const bool *f, uint64_t *not_implicant,
+result_t solve(const size_t n, const bool *f, uint64_t *not_implicant,
                uint64_t *not_maximal);

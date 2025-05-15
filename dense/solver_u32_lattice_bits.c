@@ -1,4 +1,4 @@
-#include "solver_u32_lattice_bits.h"
+#include "../header/solver_u32_lattice_bits.h"
 #include "../cost.h"
 
 typedef result_t term_set_t;
