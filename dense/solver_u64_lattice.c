@@ -1,10 +1,8 @@
 #include "../cost.h"
-#include "../header/solver_u64.h"
+#include "../header/solver_base_like_bool.h"
 #include "../memory.h"
 #include "../tsc_x86.h"
 #include "../utils/utils.h"
-
-typedef result_t term_set_t;
 
 size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   size_t res = 0;
@@ -18,19 +16,11 @@ size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   return res;
 }
 
-result_t solve(const size_t n, const bool *f, const bool verbose) {
+void solve(const size_t n, bool *const data, const bool verbose) {
   const size_t c = pow3(n);
   MEMORY_START("not_implicant", c);
-  bool *not_implicant = (bool *)calloc(c, sizeof(bool));
 
   uint64_t start = start_tsc();
-
-  for (size_t v = 0; v < (1 << n); v++) {
-    ALGO_OP(1);
-    if (!f[v]) {
-      not_implicant[idx(n, v, 0)] = true;
-    }
-  }
   for (size_t i = 0; i < n; i++) {
     MEMORY_MARKER("n");
     for (size_t up = 0; up < (1 << (n - 1 - i)); up++) {
@@ -42,9 +32,9 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
         MEMORY_ACCESS(up3 + 2 * pow3(i) + down);
         MEMORY_ACCESS(up3 + 1 * pow3(i) + down);
         MEMORY_ACCESS(up3 + 0 * pow3(i) + down);
-        not_implicant[up3 + 2 * pow3(i) + down] =
-            not_implicant[up3 + 1 * pow3(i) + down] ||
-            not_implicant[up3 + 0 * pow3(i) + down];
+        data[up3 + 2 * pow3(i) + down] =
+            data[up3 + 1 * pow3(i) + down] &&
+            data[up3 + 0 * pow3(i) + down];
       }
     }
   }
@@ -53,7 +43,6 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
   uint64_t mid = start_tsc();
 
   MEMORY_START("not_maximal", c);
-  bool *not_maximal = (bool *)calloc(c, sizeof(bool));
   for (size_t i = 0; i < n; i++) {
     MEMORY_MARKER("i");
     for (size_t up = 0; up < pow3(n - 1 - i); up++) {
@@ -65,9 +54,9 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
         MEMORY_ACCESS(up3 + 2 * pow3(i) + down);
         MEMORY_ACCESS(up3 + 1 * pow3(i) + down);
         MEMORY_ACCESS(up3 + 0 * pow3(i) + down);
-        if (!not_implicant[up3 + 2 * pow3(i) + down]) {
-          not_maximal[up3 + 0 * pow3(i) + down] = true;
-          not_maximal[up3 + 1 * pow3(i) + down] = true;
+        if (data[up3 + 2 * pow3(i) + down]) {
+          data[up3 + 0 * pow3(i) + down] = false;
+          data[up3 + 1 * pow3(i) + down] = false;
         }
       }
     }
@@ -76,40 +65,8 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
 
   uint64_t end = start_tsc();
 
-  term_set_t primes;
-  primes.count = 0;
-  size_t primes_allocated = 16;
-  primes.implicants =
-      (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
-  for (size_t i = 0; i < pow3(n); i++) {
-    if (!not_implicant[i] && !not_maximal[i]) {
-      uint64_t vars = 0;
-      uint64_t dashes = 0;
-      size_t r = i;
-      for (size_t j = 0; j < n; j++) {
-        ALGO_OP(6);
-        const size_t d = r % 3;
-        r /= 3;
-        vars |= (uint64_t)(d == 1) << j;
-        dashes |= (uint64_t)(d / 2) << j;
-      }
-      if (primes_allocated == primes.count) {
-        primes_allocated *= 2;
-        primes.implicants = (implicant_t *)realloc(
-            primes.implicants, sizeof(implicant_t) * primes_allocated);
-      }
-      primes.implicants[primes.count++] =
-          (implicant_t){.vars = vars, .dashes = dashes};
-    }
-  }
-
-  uint64_t final = start_tsc();
-
   if (verbose) {
     printf("%15s: %lu\n", "not_implicant", mid - start);
     printf("%15s: %lu\n", "not_maximal", end - mid);
-    printf("%15s: %lu\n", "output", final - end);
   }
-
-  return primes;
 }
