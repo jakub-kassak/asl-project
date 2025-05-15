@@ -365,6 +365,68 @@ static inline void merge_bit3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   const vec control3 =
       _mm256_set_epi8(15, 14, 13, 12, 7, 6, 5, 4, 11, 10, 9, 8, 3, 2, 1, 0, 15,
                       14, 13, 12, 7, 6, 5, 4, 11, 10, 9, 8, 3, 2, 1, 0);
+  static const u8 mask_bytes[4][32] = {
+      // bit_pow == 3
+      {0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00,
+       0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF,
+       0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF},
+      // bit_pow == 4
+      {0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF,
+       0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00,
+       0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF},
+      // bit_pow == 5
+      {0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00,
+       0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF,
+       0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF},
+      // bit_pow == 6
+      {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF,
+       0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+       0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}};
+  static const u8 control_bytes[4][32] = {
+      // bit_pow == 3
+      {0, 2, 4, 6, 8, 10, 12, 14, 1, 3, 5, 7, 9, 11, 13, 15,
+       0, 2, 4, 6, 8, 10, 12, 14, 1, 3, 5, 7, 9, 11, 13, 15},
+      // bit_pow == 4
+      {0, 1, 4, 5, 8, 9, 12, 13, 2, 3, 6, 7, 10, 11, 14, 15,
+       0, 1, 4, 5, 8, 9, 12, 13, 2, 3, 6, 7, 10, 11, 14, 15},
+      // bit_pow == 5
+      {0, 1, 2, 3, 8, 9, 10, 11, 4, 5, 6, 7, 12, 13, 14, 15,
+       0, 1, 2, 3, 8, 9, 10, 11, 4, 5, 6, 7, 12, 13, 14, 15},
+      // bit_pow == 6 (identity, no shuffle)
+      {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+       0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}};
+  static const u8 shift_right[4][32] = {
+      // bit_pow == 3 (shift = 1)
+      {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0,
+       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0},
+      // bit_pow == 4 (shift = 2)
+      {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1,
+       2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1},
+      // bit_pow == 5 (shift = 4)
+      {4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3,
+       4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3},
+      // bit_pow == 6 (shift = 8)
+      {8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7,
+       8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7},
+  };
+  static const u8 shift_left[4][32] = {
+      // bit_pow == 3 (shift = 1)
+      {15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+       15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14},
+      // bit_pow == 4 (shift = 2)
+      {14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
+       14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13},
+      // bit_pow == 5 (shift = 4)
+      {12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+       12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11},
+      // bit_pow == 6 (shift = 8)
+      {8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7,
+       8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7},
+  };
+  vec rshift = _mm256_loadu_si256((vec *)&shift_right[bit_pow - 3][0]);
+  vec lshift = _mm256_loadu_si256((vec *)&shift_left[bit_pow - 3][0]);
+  vec mask = _mm256_loadu_si256((vec *)&mask_bytes[bit_pow - 3][0]);
+  vec control = _mm256_loadu_si256((vec *)&control_bytes[bit_pow - 3][0]);
   for (u64 internal = 0; internal < body_sz; internal += 256) {
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
@@ -372,55 +434,21 @@ static inline void merge_bit3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     vec v2 = _mm256_lddqu_si256((vec *)addr(not_imp, prev_id + 256));
 
     // compute
-    vec v3, v4;
-    if (bit_pow == 3) {
-      v3 = _mm256_srli_si256(v1, 1);
-      v4 = _mm256_slli_si256(v2, 1);
-    } else if (bit_pow == 4) {
-      v3 = _mm256_srli_si256(v1, 2);
-      v4 = _mm256_slli_si256(v2, 2);
-    } else if (bit_pow == 5) {
-      v3 = _mm256_srli_si256(v1, 4);
-      v4 = _mm256_slli_si256(v2, 4);
-    } else if (bit_pow == 6) {
-      v3 = _mm256_srli_si256(v1, 8);
-      v4 = _mm256_slli_si256(v2, 8);
-    }
+    vec v3 = _mm256_shuffle_epi8(v1, rshift);
+    vec v4 = _mm256_shuffle_epi8(v2, lshift);
 
     vec v5 = _mm256_or_si256(v1, v3);
     vec v6 = _mm256_or_si256(v2, v4);
 
-    vec v7, v8;
-    if (bit_pow == 3) {
-      v7 = _mm256_andnot_si256(mask3, v5);
-      v8 = _mm256_and_si256(mask3, v6);
-    } else if (bit_pow == 4) {
-      v7 = _mm256_andnot_si256(mask4, v5);
-      v8 = _mm256_and_si256(mask4, v6);
-    } else if (bit_pow == 5) {
-      v7 = _mm256_andnot_si256(mask5, v5);
-      v8 = _mm256_and_si256(mask5, v6);
-    } else if (bit_pow == 6) {
-      v7 = _mm256_andnot_si256(mask6, v5);
-      v8 = _mm256_and_si256(mask6, v6);
-    }
+    vec v7 = _mm256_andnot_si256(mask, v5);
+    vec v8 = _mm256_and_si256(mask, v6);
 
     vec v9 = _mm256_or_si256(v7, v8);
 
-    vec v10;
-    if (bit_pow == 3) {
-      v10 = _mm256_shuffle_epi8(v9, control1);
-    } else if (bit_pow == 4) {
-      v10 = _mm256_shuffle_epi8(v9, control2);
-    } else if (bit_pow == 5) {
-      v10 = _mm256_shuffle_epi8(v9, control3);
-    } else if (bit_pow == 6) {
-      v10 = v9;
-    }
-
+    vec v10 = _mm256_shuffle_epi8(v9, control);
     vec v11 = _mm256_permute4x64_epi64(v10, 0b11011000);
-    size_t mask_sz = min(256, body_sz - internal);
-    vec store_mask = mask256(mask_sz);
+    size_t store_mask_sz = min(256, body_sz - internal);
+    vec store_mask = mask256(store_mask_sz);
     vec v12 = _mm256_and_si256(store_mask, v11);
 
     // store
@@ -436,7 +464,7 @@ static inline void merge_bit3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
       printf("\nmerge_bit3: %zu - %lu\n", bit_pow, internal);
       printf("curr_id: %zu\n", curr_id);
       printf("prev_id: %zu\n", prev_id);
-      printf("mask_sz: %zu\n", mask_sz);
+      printf("mask_sz: %zu\n", store_mask_sz);
       print_m256i_hex(store_mask, "store_mask");
       print_m256i_hex(v1, "v1 ");
       print_m256i_hex(v2, "v2 ");
