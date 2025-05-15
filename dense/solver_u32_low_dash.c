@@ -251,15 +251,6 @@ static inline void merge_bit1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     u64 x = acc8(not_imp, curr_id);
     acc8(not_imp, curr_id) |= dashed;
     u64 y = acc8(not_imp, curr_id);
-    // if (x != y && bit_pow == 3) {
-    printf("merge_bit1: %zu - %lu\n", bit_pow, internal);
-    printf("curr_id: %zu\n", curr_id);
-    printf("prev_id: %zu\n", prev_id);
-    print_as_hex_bytes(vals, "vals");
-    print_as_hex_bytes(x, "x   ");
-    print_as_hex_bytes(y, "y   ");
-    continue;
-    // }
   }
 }
 
@@ -343,28 +334,6 @@ void print_m256i_hex(__m256i var, const char *name) {
 
 static inline void merge_bit3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
                               u8 *not_imp, size_t bit_pow) {
-  const vec mask3 = _mm256_setr_epi8(
-      0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF,
-      0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF,
-      0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF);
-  const vec mask4 = _mm256_setr_epi8(
-      0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF,
-      0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF,
-      0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF);
-  const vec mask5 = _mm256_setr_epi8(
-      0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00,
-      0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF,
-      0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF);
-  const vec mask6 = _mm256_setr_epi64x(0, UINT64_MAX, 0, UINT64_MAX);
-  const vec control1 =
-      _mm256_set_epi8(15, 13, 11, 9, 7, 5, 3, 1, 14, 12, 10, 8, 6, 4, 2, 0, 15,
-                      13, 11, 9, 7, 5, 3, 1, 14, 12, 10, 8, 6, 4, 2, 0);
-  const vec control2 =
-      _mm256_set_epi8(15, 14, 11, 10, 7, 6, 3, 2, 13, 12, 9, 8, 5, 4, 1, 0, 15,
-                      14, 11, 10, 7, 6, 3, 2, 13, 12, 9, 8, 5, 4, 1, 0);
-  const vec control3 =
-      _mm256_set_epi8(15, 14, 13, 12, 7, 6, 5, 4, 11, 10, 9, 8, 3, 2, 1, 0, 15,
-                      14, 13, 12, 7, 6, 5, 4, 11, 10, 9, 8, 3, 2, 1, 0);
   static const u8 mask_bytes[4][32] = {
       // bit_pow == 3
       {0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00,
@@ -460,31 +429,6 @@ static inline void merge_bit3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     vec old = _mm256_lddqu_si256((vec *)addr(not_imp, curr_id));
     _mm256_storeu_si256((vec *)addr(not_imp, curr_id), v15);
     vec new = _mm256_lddqu_si256((vec *)addr(not_imp, curr_id));
-    if (_mm256_movemask_epi8(_mm256_cmpeq_epi8(old, new)) != 0xFFFFFFFF) {
-      printf("\nmerge_bit3: %zu - %lu\n", bit_pow, internal);
-      printf("curr_id: %zu\n", curr_id);
-      printf("prev_id: %zu\n", prev_id);
-      printf("mask_sz: %zu\n", store_mask_sz);
-      print_m256i_hex(store_mask, "store_mask");
-      print_m256i_hex(v1, "v1 ");
-      print_m256i_hex(v2, "v2 ");
-      print_m256i_hex(v3, "v3 ");
-      print_m256i_hex(v4, "v4 ");
-      print_m256i_hex(v5, "v5 ");
-      print_m256i_hex(v6, "v6 ");
-      print_m256i_hex(v7, "v7 ");
-      print_m256i_hex(v8, "v8 ");
-      print_m256i_hex(v9, "v9 ");
-      print_m256i_hex(v10, "v10");
-      print_m256i_hex(v11, "v11");
-      print_m256i_hex(v12, "v12");
-      print_m256i_hex(v13, "v13");
-      print_m256i_hex(v14, "v14");
-      print_m256i_hex(v15, "v15");
-      print_m256i_hex(old, "old");
-      print_m256i_hex(new, "new");
-      continue;
-    }
   }
 }
 
@@ -522,7 +466,6 @@ result_t solve(const size_t n, const bool *f, u64 *not_i, u64 *not_maximal) {
           continue;
         }
 
-        printf("zero:\n\t");
         for (int internal = 0; internal < body_sz; internal++) {
           size_t split_internal = (internal & mask) | ((internal & ~mask) << 1);
 
@@ -535,19 +478,10 @@ result_t solve(const size_t n, const bool *f, u64 *not_i, u64 *not_maximal) {
 
           u64 one_val = get(not_i, one);
           u64 zero_val = get(not_i, zero);
-          if (zero_val)
-            printf("1");
-          else
-            printf("0");
-          if (internal % 8 == 7)
-            printf("\n\t");
-          else if (internal % 4 == 3)
-            printf(",");
           u64 dash_val = one_val | zero_val;
           if (dash_val)
             set1(not_i, dashed);
         }
-        printf("\none:\n\t");
         for (int internal = 0; internal < body_sz; internal++) {
           size_t split_internal = (internal & mask) | ((internal & ~mask) << 1);
 
@@ -560,22 +494,9 @@ result_t solve(const size_t n, const bool *f, u64 *not_i, u64 *not_maximal) {
 
           u64 one_val = get(not_i, one);
           u64 zero_val = get(not_i, zero);
-          if (one_val)
-            printf("1");
-          else
-            printf("0");
-          if (internal % 8 == 7)
-            printf("\n\t");
-          else if (internal % 4 == 3)
-            printf(",");
           u64 dash_val = one_val | zero_val;
           if (dash_val)
             set1(not_i, dashed);
-        }
-        printf("\n");
-        if (bit_pow == 5 || bit_pow == 6) {
-          merge_bit3(dashes, bi, body_sz, block, not_i, bit_pow);
-          continue;
         }
       }
     }
