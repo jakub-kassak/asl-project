@@ -83,8 +83,8 @@ void vectors() {
   print_m256i_hex(v1, "v1");
   print_m256i_hex(v2, "v2");
 
-  vec v3 = _mm256_srli_si256(v1, 1);
-  vec v4 = _mm256_slli_si256(v2, 1);
+  vec v3 = _mm256_srli_si256(v1, 2);
+  vec v4 = _mm256_slli_si256(v2, 2);
   print_m256i_hex(v3, "v3");
   print_m256i_hex(v4, "v4");
 
@@ -93,10 +93,14 @@ void vectors() {
   print_m256i_hex(v5, "v5");
   print_m256i_hex(v6, "v6");
 
-  const vec mask = _mm256_setr_epi8(
+  vec mask = _mm256_setr_epi8(
       0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF,
       0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF,
       0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF);
+  mask = _mm256_setr_epi8(
+      0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF,
+      0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF,
+      0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF);
   print_m256i_hex(mask, "mask");
   vec v7 = _mm256_andnot_si256(mask, v5);
   vec v8 = _mm256_and_si256(mask, v6);
@@ -111,7 +115,11 @@ void vectors() {
   const vec control1 =
       _mm256_set_epi8(15, 13, 11, 9, 7, 5, 3, 1, 14, 12, 10, 8, 6, 4, 2, 0, 15,
                       13, 11, 9, 7, 5, 3, 1, 14, 12, 10, 8, 6, 4, 2, 0);
+  const vec control2 =
+      _mm256_set_epi8(15, 14, 11, 10, 7, 6, 3, 2, 13, 12, 9, 8, 5, 4, 1, 0, 15,
+                      14, 11, 10, 7, 6, 3, 2, 13, 12, 9, 8, 5, 4, 1, 0);
   vec v10 = _mm256_shuffle_epi8(v9, control1);
+  v10 = _mm256_shuffle_epi8(v9, control2);
   print_m256i_hex(v10, "v10");
 
   vec v11 = _mm256_permute4x64_epi64(v10, 0b11011000);
@@ -136,6 +144,8 @@ void print_bin(uint64_t val) {
 }
 
 int main() {
+  vectors();
+  return 0;
   const uint64_t b_msk[] = {
       0b0101010101010101010101010101010101010101010101010101010101010101ULL,
       0b0011001100110011001100110011001100110011001100110011001100110011ULL,
