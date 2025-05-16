@@ -560,19 +560,48 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
     int    bits   = (n-dashes);
     size_t body_size = 1 << (n - dashes);
 
+    size_t band_size = body_size * blocks;
+    size_t index = 0;
+
     // Going through blocks
-    for (size_t bi = 0; bi < blocks; bi++) {
-      for (size_t index = 0; index < body_size; index += 1) {
-        bool close_implicant = false;
-        for(int b = 0; b < bits; b++) {
-          if (!get(not_implicant, band_start[dashes] + bi * body_size + (index ^ (1 << b)))) {
-            close_implicant = true;
-          }
+    if (band_start[dashes] % 8 == 0 && bits >= 3) {
+      for (index = 0; index < band_size-7; index += 8) {
+        size_t actual_index = (band_start[dashes] + index) / 8;
+        uint8_t not_imp = not_implicant[actual_index];
+  
+        uint8_t close_implicant = 0;
+
+        uint8_t masks[3] = {
+          0b01010101,
+          0b00110011,
+          0b00001111,
+        };
+
+        for(int b = 0; b < 3; b++) {
+          close_implicant |= ((~not_imp) & masks[b]) << (1<<b);
+          close_implicant |= ((~not_imp >> (1<<b)) & masks[b]);
         }
 
-        if (close_implicant) {
-          set(not_maximal, band_start[dashes] + bi * body_size + index, true);
+        for(int b = 3; b < bits; b++) {
+          size_t other_actual_index = (band_start[dashes] + (index ^ (1 << b))) / 8;
+          close_implicant |= ~not_implicant[other_actual_index];
         }
+  
+        not_maximal[actual_index] |= close_implicant;
+      }
+    }
+
+    // Clean up
+    for (;index < band_size; index += 1) {
+      bool close_implicant = false;
+      for(int b = 0; b < bits; b++) {
+        if (!get(not_implicant, band_start[dashes] + (index ^ (1 << b)))) {
+          close_implicant = true;
+        }
+      }
+
+      if (close_implicant) {
+        set(not_maximal, band_start[dashes] + index, true);
       }
     }
   }
