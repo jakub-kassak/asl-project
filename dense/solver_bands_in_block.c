@@ -8,9 +8,9 @@
 #include "../utils/utils.h"
 
 /**
- * Based on `solver_u64_bands_bits_higher_bits.c` and `solver_low_dash2.c`
+ * Based on `solver_bands_bits_optimized.c`
  *
- * Optimization: Perform vectorization when possible (n is small/big enough)
+ * Optimization: Don't do this parent block next_dash based maximal tracking as it is to time consuming.
  */
 
 typedef result_t term_set_t;
@@ -554,33 +554,25 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
 
   MEMORY_START("not_maximal", c);
   // Current dashes (band)
-  for (size_t dashes = 1; dashes < n + 1; dashes++) {
+  for (size_t dashes = 0; dashes < n + 1; dashes++) {
     TIMING_TRACK("not_maximal");
-    MEMORY_MARKER("dashes");
     size_t blocks = binom[n][dashes];
+    int    bits   = (n-dashes);
     size_t body_size = 1 << (n - dashes);
 
     // Going through blocks
     for (size_t bi = 0; bi < blocks; bi++) {
-      MEMORY_MARKER("bi");
-      size_t dash_pattern = inv_block_idx(n, dashes, bi);
-
-      // Index of the lowest dash in the dash_pattern
-      size_t removed_dash_index = next_dash(dash_pattern, 0);
-
-      // Consider all options to remove the dash
-      for (size_t i = 0; i < dashes; i++) {
-        size_t sub_block = block_idx(n, dash_pattern ^ (1 << removed_dash_index));
-
-        if (removed_dash_index - i <= 4 && body_size > 4) {
-          remove_bit_low1(dashes, bi, body_size, sub_block, not_implicant, not_maximal, removed_dash_index - i);
-        } else if (removed_dash_index - i >= 8) {
-          remove_bit_high(dashes, bi, body_size, sub_block, not_implicant, not_maximal, removed_dash_index - i);
-        } else {
-          remove_bit_base(dashes, bi, body_size, sub_block, not_implicant, not_maximal, removed_dash_index - i);
+      for (size_t index = 0; index < body_size; index += 1) {
+        bool close_implicant = false;
+        for(int b = 0; b < bits; b++) {
+          if (!get(not_implicant, band_start[dashes] + bi * body_size + (index ^ (1 << b)))) {
+            close_implicant = true;
+          }
         }
 
-        removed_dash_index = next_dash(dash_pattern, removed_dash_index + 1);
+        if (close_implicant) {
+          set(not_maximal, band_start[dashes] + bi * body_size + index, true);
+        }
       }
     }
   }
