@@ -239,7 +239,6 @@ static inline void reduce_bit1(u64 dash_n, u64 bi, uint64_t body_sz, u64 block,
 }
 
 result_t solve(const size_t n, const bool *f, const bool verbose) {
-  printf("cahnge\n");
   init(n);
 
   const size_t c = pow3(n);
@@ -367,7 +366,7 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
   primes.implicants =
       (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
 
-  for (int dashes = 0; dashes < n + 1; dashes++) {
+  for (int dashes = 0; dashes < 0; dashes++) {
     size_t start = band_start[dashes];
     size_t end = band_start[dashes + 1];
     for (size_t i = start; i < end; i++) {
