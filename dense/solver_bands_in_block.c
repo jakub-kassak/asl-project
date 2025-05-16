@@ -564,8 +564,41 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
     size_t index = 0;
 
     // Going through blocks
+    if (band_start[dashes] % 64 == 0 && bits >= 6) {
+      for (index = 0; index < band_size-63; index += 64) {
+        size_t actual_index = (band_start[dashes] + index) / 8;
+        uint64_t not_imp = *((uint64_t *) &not_implicant[actual_index]);
+  
+        uint64_t close_implicant = 0;
+
+        static uint64_t masks[6] = {
+          0b0101010101010101010101010101010101010101010101010101010101010101UL,
+          0b0011001100110011001100110011001100110011001100110011001100110011UL,
+          0b0000111100001111000011110000111100001111000011110000111100001111UL,
+          0b0000000011111111000000001111111100000000111111110000000011111111UL,
+          0b0000000000000000111111111111111100000000000000001111111111111111UL,
+          0b0000000000000000000000000000000011111111111111111111111111111111UL,
+        };
+
+        for(int b = 0; b < 6; b++) {
+          close_implicant |= ((~not_imp) & masks[b]) << (1<<b);
+          close_implicant |= ((~not_imp >> (1<<b)) & masks[b]);
+        }
+
+        for(int b = 6; b < bits; b++) {
+          size_t other_actual_index = (band_start[dashes] + (index ^ (1 << b))) / 8;
+          close_implicant |= ~(*((uint64_t *) &not_implicant[other_actual_index]));
+        }
+  
+        *((uint64_t *) &not_maximal[actual_index]) |= close_implicant;
+      }
+    } else {
+      COST_OP_A(band_size);
+    }
+
+    // Finer grained optimized.
     if (band_start[dashes] % 8 == 0 && bits >= 3) {
-      for (index = 0; index < band_size-7; index += 8) {
+      for (;index < band_size-7; index += 8) {
         size_t actual_index = (band_start[dashes] + index) / 8;
         uint8_t not_imp = not_implicant[actual_index];
   
@@ -589,6 +622,8 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
   
         not_maximal[actual_index] |= close_implicant;
       }
+    } else {
+      COST_OP_B(band_size);
     }
 
     // Clean up
