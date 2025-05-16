@@ -366,7 +366,7 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
   primes.implicants =
       (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
 
-  for (int dashes = 0; dashes < 0; dashes++) {
+  for (int dashes = 0; dashes < n + 1; dashes++) {
     size_t start = band_start[dashes];
     size_t end = band_start[dashes + 1];
     for (size_t i = start; i < end; i++) {
