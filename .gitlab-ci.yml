@@ -1,0 +1,24 @@
+image: ubuntu:24.10
+
+stages:
+  - build
+#  - test
+
+build_all:
+  stage: build
+  script:
+    - apt update && apt install -y python3 python-is-python3 make gcc g++
+    - ./gen_makefile.py CI
+    - cd build && make -j
+  artifacts:
+    paths:
+      - build/
+      - test_all.sh
+
+# Tests crash with "Illegal instruction" errors in CI
+#test_all:
+#  stage: test
+#  script:
+#    - ./test_all.sh
+#  needs:
+#    - job: build_all
