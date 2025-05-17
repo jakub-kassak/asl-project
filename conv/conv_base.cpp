@@ -4,6 +4,9 @@
 #include <cassert>
 #include <chrono>
 
+const size_t min_n = 0;
+const size_t max_n = 64;
+
 /// Taken from
 /// https://github.com/hellman/Quine-McCluskey/blob/5705f579471d5a117c9cf1698f2d2cdcd58bb23c/dense.cpp#L49-L62
 std::pair<uint64_t, uint64_t> unrho(uint64_t x, int n) {

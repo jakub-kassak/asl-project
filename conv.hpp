@@ -32,6 +32,12 @@ struct run_result {
   myInt64 cycles_taken;
 };
 
+/// Minimum value of n for which the solver works
+extern const size_t min_n;
+
+/// Maximum value of n for which the solver works
+extern const size_t max_n;
+
 /// A unified endpoint for calling the (optimized) implementation that the
 /// current binary has been linked with
 run_result run_solve(size_t n, const std::vector<bool> &f, const bool verbose);

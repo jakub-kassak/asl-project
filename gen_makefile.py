@@ -15,7 +15,7 @@ REL_HEADER_DIR = "../header/"
 CONV_DIR = "conv"
 SRC_DIR = "."
 MAKEFILE_PATH = "build/Makefile"
-
+TESTER_PATH = "test_all.sh"
 
 # Returns a list of tuples (impl_dir, solver_name, conv_name, extension, flags).
 def find_solvers(impl_dirs):
@@ -55,7 +55,7 @@ def find_solvers(impl_dirs):
     return solvers
 
 
-def write_makefile(solvers, conv_dir, src_dir, makefile_path):
+def write_makefile(solvers, conv_dir, src_dir, makefile_path, tester_path):
     out_dir = os.path.dirname(os.path.abspath(makefile_path))
 
     def rel_impl(impl_dir):
@@ -69,7 +69,9 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
     if dirpath and not os.path.exists(dirpath):
         os.makedirs(dirpath)
 
-    with open(makefile_path, "w") as mkf:
+    rel_correctness = os.path.relpath(out_dir, os.path.dirname(os.path.abspath(tester_path)))
+
+    with open(makefile_path, "w") as mkf, open(tester_path, "w") as tstf:
         mkf.write(
             "# ========================================================================\n"
         )
@@ -165,6 +167,8 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
             targets = []
             for _, solver, conv, _, _ in solvers:
                 conv_src = os.path.join(rel_conv, f"conv_{conv}.cpp")
+                test_path = os.path.join(rel_correctness, f"correctness_{solver}")
+                tstf.write(f"{test_path}\n")
                 execs = [
                     (
                         f"correctness_{solver}",
@@ -246,7 +250,7 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
 
 def main():
     solvers = find_solvers(IMPL_DIRS)
-    write_makefile(solvers, CONV_DIR, SRC_DIR, MAKEFILE_PATH)
+    write_makefile(solvers, CONV_DIR, SRC_DIR, MAKEFILE_PATH, TESTER_PATH)
 
 
 if __name__ == "__main__":

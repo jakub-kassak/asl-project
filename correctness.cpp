@@ -235,8 +235,17 @@ int main(int argc, char **argv) {
                 : make_default_test_cases();
 
   size_t fail_count = 0;
+  size_t ok_count = 0;
   for (const test_input &ti : test_cases) {
     std::cout << "TEST " << ti.name << ", n = " << ti.n << std::endl;
+    if (ti.n < min_n) {
+      std::cout << "n (" << ti.n << ") too small. Skipping test case..." << std::endl;
+      continue;
+    }
+    if (ti.n > max_n) {
+      std::cout << "n (" << ti.n << ") too large. Skipping test case..." << std::endl;
+      continue;
+    }
     const std::vector<uni_implicant> ref_implicants = ref_solve(ti.n, ti.f);
     if (!implicant_set_no_duplicates(ref_implicants)) {
       std::cout << "The REFERENCE solution has DUPLICATES! (very weird!)"
@@ -280,11 +289,15 @@ int main(int argc, char **argv) {
       std::cout << std::endl;
 
       fail_count++;
+    } else {
+      ok_count++;
     }
   }
   if (fail_count) {
     std::cout << fail_count << " test cases FAILED" << std::endl;
+    return EXIT_FAILURE;
   } else {
-    std::cout << "ALL OK" << std::endl;
+    std::cout << "ALL OK (" << ok_count << " test cases)" << std::endl;
+    return EXIT_SUCCESS;
   }
 }

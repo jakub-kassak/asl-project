@@ -1,5 +1,6 @@
 # Build output
 build/*
+test_all.sh
 
 # Output
 out/*
