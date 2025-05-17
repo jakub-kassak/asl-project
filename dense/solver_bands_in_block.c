@@ -513,9 +513,9 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
       for (size_t bi = 0; bi < inner_block_count; bi++) {
         MEMORY_MARKER("bi");
         size_t dashed_block = block_count(i, dashes + 1) + bi;
-        if (bit_pow <= 2 && body_size > 4) {
+        if (false && bit_pow <= 2 && body_size > 4) {
           merge_bit_low1(dashes, bi, body_size, dashed_block, not_implicant, bit_pow);
-        } else if (bit_pow <= 6 && body_size > 4) {
+        } else if (bit_pow >= 3 && bit_pow <= 6 && body_size > 4) {
           merge_bit_low3(dashes, bi, body_size, dashed_block, not_implicant, bit_pow);
         } else if (bit_pow >= 8) {
           merge_bit_high(dashes, bi, body_size, dashed_block, not_implicant, bit_pow);
