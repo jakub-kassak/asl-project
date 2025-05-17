@@ -10,6 +10,9 @@ import re
 import sys
 import argparse
 
+from pathlib import Path
+import stat
+
 IMPL_DIRS = ["sparse", "dense"]
 REL_HEADER_DIR = "../header/"
 CONV_DIR = "conv"
@@ -243,6 +246,9 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path, tester_path):
         mkf.write("\trm -f *.o correctness_* timing_* cost_* memory_*\n")
         mkf.write("\trm -rf debug/*\n")
 
+    # like `chmod +x`
+    file = Path(tester_path)
+    file.chmod(file.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     print(
         f"Wrote Makefile to {makefile_path} with {len(solvers)} solvers (release in build/ and debug in build/debug/)."
     )
