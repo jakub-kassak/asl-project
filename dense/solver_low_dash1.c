@@ -1,12 +1,11 @@
 #include "../cost.h"
-#include "../header/solver_u64.h"
+#include "../header/solver_bands_bits.h"
 #include "../memory.h"
 #include "../timing.h"
 #include "../tsc_x86.h"
 #include "../utils/utils.h"
 #include <immintrin.h>
 
-typedef result_t term_set_t;
 typedef uint8_t u8;
 typedef uint64_t u64;
 typedef uint32_t u32;
@@ -50,32 +49,6 @@ static inline bool get(uint8_t *arr, size_t i) {
 
 uint64_t inv_block_idx(int n, int k, size_t index);
 
-static size_t **binom;
-static size_t *band_start;
-
-static void init(size_t n) {
-  binom = malloc((n + 1) * sizeof(size_t *));
-
-  binom[0] = malloc(sizeof(size_t));
-  binom[0][0] = 1;
-
-  for (size_t i = 1; i < n + 1; i++) {
-    binom[i] = malloc((i + 1) * sizeof(size_t));
-    binom[i][0] = 1;
-    for (size_t j = 1; j < i; j++) {
-      binom[i][j] = binom[i - 1][j - 1] + binom[i - 1][j];
-    }
-    binom[i][i] = 1;
-  }
-
-  band_start = malloc((n + 2) * sizeof(size_t *));
-  band_start[0] = 0;
-  for (size_t i = 1; i < n + 1; i++) {
-    band_start[i] = binom[n][i - 1] * (1 << (n - (i - 1))) + band_start[i - 1];
-  }
-  band_start[n + 1] = band_start[n] + 1;
-}
-
 size_t count(const size_t n, size_t dashes) {
   size_t c = 0;
   for (size_t i = 0; i < n; i++)
@@ -110,22 +83,6 @@ size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
 
   size_t p = 1 << (n - k);
   return block_index * p + ((p - 1) & body);
-}
-
-implicant_t inv_idx(int n, int k, size_t index) {
-  size_t body_size = 1 << (n - k);
-  uint64_t dashes = inv_block_idx(n, k, index / body_size);
-  uint64_t body = index % body_size;
-
-  for (int i = 0; i < n; i++) {
-    if (dashes >> i & 1) {
-      size_t mask = (1 << i) - 1;
-
-      body = (body & mask) | ((body & ~mask) << 1);
-    }
-  }
-
-  return (implicant_t){.dashes = dashes, .vars = body};
 }
 
 size_t block_idx(int n, uint64_t dashes) {
@@ -177,19 +134,6 @@ size_t block_count(int total, int dashes) {
   if (dashes > total)
     return 0;
   return binom[total][dashes];
-}
-
-void print_implicant(implicant_t imp, int n) {
-  for (int i = n - 1; i >= 0; --i) {
-    uint64_t mask = 1ULL << i;
-    if (imp.dashes & mask) {
-      printf("-");
-    } else if (imp.vars & mask) {
-      printf("1");
-    } else {
-      printf("0");
-    }
-  }
 }
 
 static inline void merge_bit1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
@@ -267,23 +211,19 @@ static inline void reduce_bit1(u64 dash_n, u64 bi, uint64_t body_sz, u64 block,
   }
 }
 
-result_t solve(const size_t n, const bool *f, const bool verbose) {
-  init(n);
+void solve(const size_t n, uint8_t *data, const bool verbose) {
+  init_precomp_arrays(n);
 
   const size_t c = pow3(n);
-  const size_t bytes = (c + 7) / 8;
+  const size_t byte_count = (c + 8 - 1) / 8;
 
   TIMING_TRACK("start");
   MEMORY_START("not_implicant", c);
-  uint8_t *not_implicant = (uint8_t *)calloc(bytes, sizeof(uint8_t));
-  TIMING_TRACK("calloc");
-
-  for (size_t v = 0; v < (1 << n); v++) {
-    ALGO_OP(1);
-    if (!f[v]) {
-      set(not_implicant, idx(n, v, 0), true);
-    }
+  uint8_t *not_implicant = (uint8_t *)calloc(byte_count, sizeof(uint8_t));
+  for (size_t i = 0; i < byte_count; i++) {
+    not_implicant[i] = ~data[i];
   }
+  TIMING_TRACK("calloc");
 
   for (int dashes = 0; dashes < n; dashes++) {
     TIMING_TRACK("not_implicant");
@@ -330,7 +270,7 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
   }
   MEMORY_DONE("not_implicant");
 
-  uint8_t *not_maximal = (uint8_t *)calloc(bytes, sizeof(uint8_t));
+  uint8_t *not_maximal = (uint8_t *)calloc(byte_count, sizeof(uint8_t));
 
   MEMORY_START("not_maximal", c);
   for (int dashes = 1; dashes < n + 1; dashes++) {
@@ -389,28 +329,9 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
 
   TIMING_TRACK("not_maximal done");
 
-  term_set_t primes;
-  primes.count = 0;
-  size_t primes_allocated = 16;
-  primes.implicants =
-      (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
-
-  for (int dashes = 0; dashes < n + 1; dashes++) {
-    size_t start = band_start[dashes];
-    size_t end = band_start[dashes + 1];
-    for (size_t i = start; i < end; i++) {
-      if (!get(not_implicant, i) && !get(not_maximal, i)) {
-        if (primes_allocated == primes.count) {
-          primes_allocated *= 2;
-          primes.implicants = (implicant_t *)realloc(
-              primes.implicants, sizeof(implicant_t) * primes_allocated);
-        }
-        primes.implicants[primes.count++] = inv_idx(n, dashes, i - start);
-      }
-    }
+  for (size_t i = 0; i < byte_count; i++) {
+    data[i] = ~not_implicant[i] & ~not_maximal[i];
   }
 
   TIMING_TRACK("final done");
-
-  return primes;
 }
