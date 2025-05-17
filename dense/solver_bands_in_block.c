@@ -202,6 +202,15 @@ void print_implicant(implicant_t imp, int n) {
   }
 }
 
+void print_m256i(__m256i vec) {
+  uint8_t bytes[32];
+  _mm256_storeu_si256((__m256i*)bytes, vec);
+  for (int i = 0; i < 32; ++i) {
+      printf("%02x ", bytes[i]);
+  }
+  printf("\n");
+}
+
 static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
                               u8 *not_imp, size_t bit_pow) {
   u64 bit = 1L << bit_pow;
@@ -501,8 +510,38 @@ static inline void remove_bit_base(u64 dash_n, u64 bi, uint64_t body_sz, u64 blo
   }
 }
 
+static __m256i shuffle_masks[4];
+
+static void init_shuffle_mask() {
+  shuffle_masks[0] = _mm256_setr_epi8(
+    1, 0, 3, 2, 5, 4, 7, 6,
+    9, 8, 11, 10, 13, 12, 15, 14,
+    17, 16, 19, 18, 21, 20, 23, 22,
+    25, 24, 27, 26, 29, 28, 31, 30
+  );
+  shuffle_masks[1] = _mm256_setr_epi8(
+    0x02, 0x03, 0x00, 0x01, 0x06, 0x07, 0x04, 0x05,
+    0x0a, 0x0b, 0x08, 0x09, 0x0e, 0x0f, 0x0c, 0x0d,
+    0x12, 0x13, 0x10, 0x11, 0x16, 0x17, 0x14, 0x15,
+    0x1a, 0x1b, 0x18, 0x19, 0x1e, 0x1f, 0x1c, 0x1d
+  );
+  shuffle_masks[2] = _mm256_setr_epi8(
+    0x04, 0x05, 0x06, 0x07, 0x00, 0x01, 0x02, 0x03,
+    0x0c, 0x0d, 0x0e, 0x0f, 0x08, 0x09, 0x0a, 0x0b,
+    0x14, 0x15, 0x16, 0x17, 0x10, 0x11, 0x12, 0x13,
+    0x1c, 0x1d, 0x1e, 0x1f, 0x18, 0x19, 0x1a, 0x1b
+  );
+  shuffle_masks[3] = _mm256_setr_epi8(
+    0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+    0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f,
+    0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17
+  );
+}
+
 result_t solve(const size_t n, const bool *f, const bool verbose) {
   init(n);
+  init_shuffle_mask();
 
   const size_t c = pow3(n);
   const size_t bytes = (c + 7) / 8;
@@ -564,8 +603,55 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
     size_t index = 0;
 
     // Going through blocks
+    if (band_start[dashes] % 256 == 0 && bits >= 8) {
+      for (; index < band_size-255; index += 256) {
+        size_t actual_index = (band_start[dashes] + index) / 8;
+        __m256i not_imp = _mm256_loadu_si256((__m256i *) &not_implicant[actual_index]);
+  
+        __m256i close_implicant = _mm256_setzero_si256();
+
+        __m256i masks[3] = {
+          _mm256_set1_epi8(0b01010101),
+          _mm256_set1_epi8(0b00110011),
+          _mm256_set1_epi8(0b00001111),
+        };
+
+        __m256i impl = _mm256_andnot_si256(not_imp, _mm256_set1_epi64x(-1));
+        for(int b = 0; b < 3; b++) {
+          int shift = 1<<b;
+          __m256i close_1 = _mm256_slli_epi64(_mm256_and_si256(impl, masks[b]), shift);
+          __m256i close_0 = _mm256_and_si256(_mm256_srli_epi64(impl, shift), masks[b]);
+
+          close_implicant = _mm256_or_si256(
+            close_implicant,
+            _mm256_or_si256(close_0, close_1)
+          );
+        }
+
+        // In 128 word flips.
+        for(int b = 3; b < 7; b++) {
+          close_implicant = _mm256_or_si256(close_implicant, _mm256_shuffle_epi8(impl, shuffle_masks[b-3]));
+        }
+
+        // Shuffle 128 bit word.
+        close_implicant = _mm256_or_si256(close_implicant, _mm256_permute2x128_si256(impl, impl, 0x01));
+
+        for(int b = 8; b < bits; b++) {
+          size_t other_actual_index = (band_start[dashes] + (index ^ (1 << b))) / 8;
+          __m256i other_not_impl = _mm256_loadu_si256((__m256i *) &not_implicant[other_actual_index]);
+          __m256i other_impl = _mm256_andnot_si256(other_not_impl, _mm256_set1_epi64x(-1));
+          close_implicant = _mm256_or_si256(close_implicant, other_impl);
+        }
+  
+        __m256i not_max = _mm256_loadu_si256((__m256i *) &not_maximal[actual_index]);
+        _mm256_storeu_si256((__m256i *) &not_maximal[actual_index],
+          _mm256_or_si256(not_max, close_implicant)
+        );
+      }
+    }
+
     if (band_start[dashes] % 64 == 0 && bits >= 6) {
-      for (index = 0; index < band_size-63; index += 64) {
+      for (; index < band_size-63; index += 64) {
         size_t actual_index = (band_start[dashes] + index) / 8;
         uint64_t not_imp = *((uint64_t *) &not_implicant[actual_index]);
   
