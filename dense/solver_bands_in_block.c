@@ -381,7 +381,7 @@ static void init_shuffle_mask() {
       0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17);
 }
 
-static inline void remove_bit_1(u8 *not_maximal, u8 *not_implicant, int bits,
+static inline void remove_bit_u256(u8 *not_maximal, u8 *not_implicant, int bits,
                                 size_t *index, size_t band_size,
                                 size_t dashes) {
   for (; *index < band_size - 255; *index += 256) {
@@ -435,7 +435,7 @@ static inline void remove_bit_1(u8 *not_maximal, u8 *not_implicant, int bits,
   }
 }
 
-static inline void remove_bit_2(u8 *not_maximal, u8 *not_implicant, int bits,
+static inline void remove_bit_u64(u8 *not_maximal, u8 *not_implicant, int bits,
                                 size_t *index, size_t band_size,
                                 size_t dashes) {
   for (; *index < band_size - 63; *index += 64) {
@@ -468,7 +468,7 @@ static inline void remove_bit_2(u8 *not_maximal, u8 *not_implicant, int bits,
   }
 }
 
-static inline void remove_bit_3(u8 *not_maximal, u8 *not_implicant, int bits,
+static inline void remove_bit_u8(u8 *not_maximal, u8 *not_implicant, int bits,
                                 size_t *index, size_t band_size,
                                 size_t dashes) {
   for (; *index < band_size - 7; *index += 8) {
@@ -498,7 +498,7 @@ static inline void remove_bit_3(u8 *not_maximal, u8 *not_implicant, int bits,
   }
 }
 
-static inline void remove_bit_cleanup(u8 *not_maximal, u8 *not_implicant,
+static inline void remove_bit_base(u8 *not_maximal, u8 *not_implicant,
                                       int bits, size_t *index, size_t band_size,
                                       size_t dashes) {
   for (; *index < band_size; *index += 1) {
@@ -579,24 +579,24 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
 
     // Going through blocks
     if (band_start[dashes] % 256 == 0 && bits >= 8) {
-      remove_bit_1(not_maximal, not_implicant, bits, &index, band_size, dashes);
+      remove_bit_u256(not_maximal, not_implicant, bits, &index, band_size, dashes);
     }
 
     if (band_start[dashes] % 64 == 0 && bits >= 6) {
-      remove_bit_2(not_maximal, not_implicant, bits, &index, band_size, dashes);
+      remove_bit_u64(not_maximal, not_implicant, bits, &index, band_size, dashes);
     } else {
       COST_OP_A(band_size);
     }
 
     // Finer grained optimized.
     if (band_start[dashes] % 8 == 0 && bits >= 3) {
-      remove_bit_3(not_maximal, not_implicant, bits, &index, band_size, dashes);
+      remove_bit_u8(not_maximal, not_implicant, bits, &index, band_size, dashes);
     } else {
       COST_OP_B(band_size);
     }
 
     // Clean up
-    remove_bit_cleanup(not_maximal, not_implicant, bits, &index, band_size,
+    remove_bit_base(not_maximal, not_implicant, bits, &index, band_size,
                        dashes);
   }
 
