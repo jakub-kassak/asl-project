@@ -8,6 +8,9 @@ extern "C" {
 #include "../header/solver_bands_bits.h"
 }
 
+const size_t min_n = 0;
+const size_t max_n = 64;
+
 static uint64_t inv_block_idx(int n, int k, size_t index) {
   if (k == 0)
     return 0;

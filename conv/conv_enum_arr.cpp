@@ -7,6 +7,9 @@ extern "C" {
 #include "../header/solver_enum_arr.h"
 }
 
+const size_t min_n = 0;
+const size_t max_n = 64;
+
 run_result run_solve(const size_t n, const std::vector<bool> &f,
                      const bool verbose) {
   assert(n <= 8 * sizeof(uint64_t));

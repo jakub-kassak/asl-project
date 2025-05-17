@@ -9,6 +9,9 @@ extern "C" {
 #include "../header/solver_base_like_bool.h"
 }
 
+const size_t min_n = 0;
+const size_t max_n = 64;
+
 size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   size_t res = 0;
   size_t p = 1;
