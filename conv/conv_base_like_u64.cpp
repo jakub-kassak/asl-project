@@ -22,6 +22,7 @@ size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
 run_result run_solve(const size_t n, const std::vector<bool> &f,
                      const bool verbose) {
   assert(n <= 8 * sizeof(uint64_t));
+  assert(n >= trits_in_block);
 
   const size_t c = 1 << n;
   assert(f.size() == c);
