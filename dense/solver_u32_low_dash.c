@@ -4,9 +4,6 @@
 #include "../utils/utils.h"
 #include <immintrin.h>
 
-// potentially unsafe; remove promptly
-// COMPILE_FLAGS(-fpermissive)
-
 typedef uint8_t u8;
 typedef uint64_t u64;
 typedef uint32_t u32;
@@ -448,7 +445,6 @@ result_t solve(const size_t n, const bool *f, u64 *not_i, u64 *not_maximal) {
   }
 
   for (u64 dashes = 0; dashes < n; dashes++) {
-    MEMORY_MARKER("dashes");
     u64 body_sz = 1 << (n - 1 - dashes);
 
     // Front index of dash added.
@@ -461,11 +457,11 @@ result_t solve(const size_t n, const bool *f, u64 *not_i, u64 *not_maximal) {
       for (u64 bi = 0; bi < inner_block_count; bi++) {
         u64 block = block_count(i, dashes + 1) + bi;
         if (bit_pow <= 2) {
-          merge_bit1(dashes, bi, body_sz, block, not_i, bit_pow);
+          merge_bit1(dashes, bi, body_sz, block, (u8 *)not_i, bit_pow);
           continue;
         }
         if (bit_pow <= 6) {
-          merge_bit3(dashes, bi, body_sz, block, not_i, bit_pow);
+          merge_bit3(dashes, bi, body_sz, block, (u8 *)not_i, bit_pow);
           continue;
         }
 
@@ -550,8 +546,6 @@ result_t solve(const size_t n, const bool *f, u64 *not_i, u64 *not_maximal) {
       }
     }
   }
-
-  MEMORY_DONE("not_maximal");
 
   term_set_t primes;
   primes.count = 0;
