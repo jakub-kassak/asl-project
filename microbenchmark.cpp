@@ -1,4 +1,5 @@
 #include "generator.hpp"
+#include <cassert>
 #include <chrono>
 #include <cmath>
 #include <immintrin.h>
@@ -34,10 +35,12 @@ const u64 b_msk[] = {
 
 static size_t **binom;
 static size_t *band_start;
-u8 *not_impl_base;
-u8 *not_impl_opt;
-u8 *not_max_base;
-u8 *not_max_opt;
+static u8 *not_impl_base;
+static u8 *not_impl_opt;
+static u8 *not_max_base;
+static u8 *not_max_opt;
+static __m256i shuffle_masks[4];
+
 // ========================== Auxiliary Functions ========================== //
 
 static inline u64 min(u64 a, u64 b) { return (a < b) ? a : b; }
@@ -135,6 +138,43 @@ bool is_dash(u64 dashes, size_t index) { return (dashes & (1 << index)); }
 size_t next_dash(u64 dashes, size_t index) {
   while (index < 32 && !is_dash(dashes, index)) index += 1;
   return index;
+}
+
+static void init_precomp_arrays(size_t n) {
+  binom = (size_t **)malloc((n + 1) * sizeof(size_t *));
+
+  for (size_t i = 0; i < n + 1; i++) {
+    binom[i] = (size_t *)malloc((i + 1) * sizeof(size_t));
+    binom[i][0] = 1;
+    for (size_t j = 1; j < i; j++) {
+      binom[i][j] = binom[i - 1][j - 1] + binom[i - 1][j];
+    }
+    binom[i][i] = 1;
+  }
+
+  band_start = (size_t *)malloc((n + 2) * sizeof(size_t));
+  band_start[0] = 0;
+  for (size_t i = 1; i <= n + 1; i++) {
+    band_start[i] = binom[n][i - 1] * (1 << (n - (i - 1))) + band_start[i - 1];
+  }
+}
+
+static void init_shuffle_mask() {
+  shuffle_masks[0] = _mm256_setr_epi8(1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 11, 10, 13,
+                                      12, 15, 14, 17, 16, 19, 18, 21, 20, 23,
+                                      22, 25, 24, 27, 26, 29, 28, 31, 30);
+  shuffle_masks[1] = _mm256_setr_epi8(
+      0x02, 0x03, 0x00, 0x01, 0x06, 0x07, 0x04, 0x05, 0x0a, 0x0b, 0x08, 0x09,
+      0x0e, 0x0f, 0x0c, 0x0d, 0x12, 0x13, 0x10, 0x11, 0x16, 0x17, 0x14, 0x15,
+      0x1a, 0x1b, 0x18, 0x19, 0x1e, 0x1f, 0x1c, 0x1d);
+  shuffle_masks[2] = _mm256_setr_epi8(
+      0x04, 0x05, 0x06, 0x07, 0x00, 0x01, 0x02, 0x03, 0x0c, 0x0d, 0x0e, 0x0f,
+      0x08, 0x09, 0x0a, 0x0b, 0x14, 0x15, 0x16, 0x17, 0x10, 0x11, 0x12, 0x13,
+      0x1c, 0x1d, 0x1e, 0x1f, 0x18, 0x19, 0x1a, 0x1b);
+  shuffle_masks[3] = _mm256_setr_epi8(
+      0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x00, 0x01, 0x02, 0x03,
+      0x04, 0x05, 0x06, 0x07, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f,
+      0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17);
 }
 
 // ======================== Not Implicant Functions ======================== //
@@ -433,103 +473,237 @@ static inline void remove_bit_base(u64 dash_n, u64 bi, uint64_t body_sz,
   }
 }
 
-// ========================================================================= //
+// ====================== Not Maximal Functions (new) ====================== //
 
-static void init(size_t n) {
-  binom = static_cast<size_t **>(malloc((n + 1) * sizeof(size_t *)));
+static inline void remove_bit_1(u8 *not_maximal, u8 *not_implicant, int bits,
+                                size_t *index, size_t band_size,
+                                size_t dashes) {
+  for (; *index < band_size - 255; *index += 256) {
+    size_t actual_index = (band_start[dashes] + *index) / 8;
+    __m256i not_imp =
+        _mm256_loadu_si256((__m256i *)&not_implicant[actual_index]);
 
-  binom[0] = static_cast<size_t *>(malloc(sizeof(size_t)));
-  binom[0][0] = 1;
+    __m256i close_implicant = _mm256_setzero_si256();
 
-  for (size_t i = 1; i < n + 1; i++) {
-    binom[i] = static_cast<size_t *>(malloc((i + 1) * sizeof(size_t)));
-    binom[i][0] = 1;
-    for (size_t j = 1; j < i; j++) {
-      binom[i][j] = binom[i - 1][j - 1] + binom[i - 1][j];
+    __m256i masks[3] = {
+        _mm256_set1_epi8(0b01010101),
+        _mm256_set1_epi8(0b00110011),
+        _mm256_set1_epi8(0b00001111),
+    };
+
+    __m256i impl = _mm256_andnot_si256(not_imp, _mm256_set1_epi64x(-1));
+    for (int b = 0; b < 3; b++) {
+      int shift = 1 << b;
+      __m256i close_1 =
+          _mm256_slli_epi64(_mm256_and_si256(impl, masks[b]), shift);
+      __m256i close_0 =
+          _mm256_and_si256(_mm256_srli_epi64(impl, shift), masks[b]);
+
+      close_implicant =
+          _mm256_or_si256(close_implicant, _mm256_or_si256(close_0, close_1));
     }
-    binom[i][i] = 1;
-  }
 
-  band_start = static_cast<size_t *>(malloc((n + 2) * sizeof(size_t *)));
-  band_start[0] = 0;
-  for (size_t i = 1; i < n + 1; i++) {
-    band_start[i] = binom[n][i - 1] * (1 << (n - (i - 1))) + band_start[i - 1];
+    // In 128 word flips.
+    for (int b = 3; b < 7; b++) {
+      close_implicant = _mm256_or_si256(
+          close_implicant, _mm256_shuffle_epi8(impl, shuffle_masks[b - 3]));
+    }
+
+    // Shuffle 128 bit word.
+    close_implicant = _mm256_or_si256(
+        close_implicant, _mm256_permute2x128_si256(impl, impl, 0x01));
+
+    for (int b = 8; b < bits; b++) {
+      size_t other_actual_index =
+          (band_start[dashes] + (*index ^ (1 << b))) / 8;
+      __m256i other_not_impl =
+          _mm256_loadu_si256((__m256i *)&not_implicant[other_actual_index]);
+      __m256i other_impl =
+          _mm256_andnot_si256(other_not_impl, _mm256_set1_epi64x(-1));
+      close_implicant = _mm256_or_si256(close_implicant, other_impl);
+    }
+
+    __m256i not_max = _mm256_loadu_si256((__m256i *)&not_maximal[actual_index]);
+    _mm256_storeu_si256((__m256i *)&not_maximal[actual_index],
+                        _mm256_or_si256(not_max, close_implicant));
   }
-  band_start[n + 1] = band_start[n] + 1;
 }
 
-void time_not_impl(size_t n, size_t dash_pos) {
+static inline void remove_bit_2(u8 *not_maximal, u8 *not_implicant, int bits,
+                                size_t *index, size_t band_size,
+                                size_t dashes) {
+  for (; *index < band_size - 63; *index += 64) {
+    size_t actual_index = (band_start[dashes] + *index) / 8;
+    uint64_t not_imp = *((uint64_t *)&not_implicant[actual_index]);
+
+    uint64_t close_implicant = 0;
+
+    static uint64_t masks[6] = {
+        0b0101010101010101010101010101010101010101010101010101010101010101UL,
+        0b0011001100110011001100110011001100110011001100110011001100110011UL,
+        0b0000111100001111000011110000111100001111000011110000111100001111UL,
+        0b0000000011111111000000001111111100000000111111110000000011111111UL,
+        0b0000000000000000111111111111111100000000000000001111111111111111UL,
+        0b0000000000000000000000000000000011111111111111111111111111111111UL,
+    };
+
+    for (int b = 0; b < 6; b++) {
+      close_implicant |= ((~not_imp) & masks[b]) << (1 << b);
+      close_implicant |= ((~not_imp >> (1 << b)) & masks[b]);
+    }
+
+    for (int b = 6; b < bits; b++) {
+      size_t other_actual_index =
+          (band_start[dashes] + (*index ^ (1 << b))) / 8;
+      close_implicant |= ~(*((uint64_t *)&not_implicant[other_actual_index]));
+    }
+
+    *((uint64_t *)&not_maximal[actual_index]) |= close_implicant;
+  }
+}
+
+static inline void remove_bit_3(u8 *not_maximal, u8 *not_implicant, int bits,
+                                size_t *index, size_t band_size,
+                                size_t dashes) {
+  for (; *index < band_size - 7; *index += 8) {
+    size_t actual_index = (band_start[dashes] + *index) / 8;
+    uint8_t not_imp = not_implicant[actual_index];
+
+    uint8_t close_implicant = 0;
+
+    uint8_t masks[3] = {
+        0b01010101,
+        0b00110011,
+        0b00001111,
+    };
+
+    for (int b = 0; b < 3; b++) {
+      close_implicant |= ((~not_imp) & masks[b]) << (1 << b);
+      close_implicant |= ((~not_imp >> (1 << b)) & masks[b]);
+    }
+
+    for (int b = 3; b < bits; b++) {
+      size_t other_actual_index =
+          (band_start[dashes] + (*index ^ (1 << b))) / 8;
+      close_implicant |= ~not_implicant[other_actual_index];
+    }
+
+    not_maximal[actual_index] |= close_implicant;
+  }
+}
+
+static inline void remove_bit_cleanup(u8 *not_maximal, u8 *not_implicant,
+                                      int bits, size_t *index, size_t band_size,
+                                      size_t dashes) {
+  for (; *index < band_size; *index += 1) {
+    bool close_implicant = false;
+    for (int b = 0; b < bits; b++) {
+      if (!get(not_implicant, band_start[dashes] + (*index ^ (1 << b)))) {
+        close_implicant = true;
+      }
+    }
+
+    if (close_implicant) {
+      set(not_maximal, band_start[dashes] + *index, true);
+    }
+  }
+}
+
+void time_not_impl(size_t n, size_t dash_pos, bool do_all) {
   const size_t num_dashes = __builtin_popcount(dash_pos);
   const size_t body_sz = 1 << (n - 1 - num_dashes);
 
-  // TODO: consider looping?
-  const size_t i = num_dashes;
-  const size_t inner_bc = block_count(i, num_dashes);
-  const size_t bit_pow = i - num_dashes;
+  size_t n_prime;
+  if (do_all) {
+    n_prime = n;
+  } else {
+    n_prime = num_dashes + 1;
+  }
 
-  for (size_t bi = 0; bi < inner_bc; bi++) {
-    const size_t dashed_bi = block_count(i, num_dashes + 1) + bi;
+  for (size_t i = num_dashes; i < n_prime; i++) {
+    const size_t inner_bc = block_count(i, num_dashes);
+    const size_t bit_pow = i - num_dashes;
 
-    const auto time_start_base = std::chrono::high_resolution_clock::now();
-    merge_bit_base(num_dashes, bi, body_sz, dashed_bi, not_impl_opt, bit_pow);
-    const auto time_end_base = std::chrono::high_resolution_clock::now();
+    for (size_t bi = 0; bi < inner_bc; bi++) {
+      const size_t dashed_bi = block_count(i, num_dashes + 1) + bi;
 
-    const auto time_start_opt = std::chrono::high_resolution_clock::now();
-    // TODO: consider providing more detailed timing (for each function)
-    if (bit_pow <= 2 && body_sz > 4) {
-      merge_bit_low1(num_dashes, bi, body_sz, dashed_bi, not_impl_opt, bit_pow);
-    } else if (bit_pow <= 6 && body_sz > 4) {
-      merge_bit_low3(num_dashes, bi, body_sz, dashed_bi, not_impl_opt, bit_pow);
-    } else if (bit_pow >= 8) {
-      merge_bit_high(num_dashes, bi, body_sz, dashed_bi, not_impl_opt, bit_pow);
-    } else {
+      const auto time_start_base = std::chrono::high_resolution_clock::now();
       merge_bit_base(num_dashes, bi, body_sz, dashed_bi, not_impl_opt, bit_pow);
-    }
-    const auto time_end_opt = std::chrono::high_resolution_clock::now();
+      const auto time_end_base = std::chrono::high_resolution_clock::now();
 
-    cout << "======== Inner block [" << bi << "] ========" << endl;
-    cout << "Base: " << time_end_base - time_start_base << endl;
-    cout << "Opt: " << time_end_opt - time_start_opt << endl;
+      const auto time_start_opt = std::chrono::high_resolution_clock::now();
+      if (bit_pow <= 2 && body_sz > 4) {
+        merge_bit_low1(num_dashes, bi, body_sz, dashed_bi, not_impl_opt,
+                       bit_pow);
+      } else if (bit_pow >= 3 && bit_pow <= 6 && body_sz > 4) {
+        merge_bit_low3(num_dashes, bi, body_sz, dashed_bi, not_impl_opt,
+                       bit_pow);
+      } else if (bit_pow >= 8) {
+        merge_bit_high(num_dashes, bi, body_sz, dashed_bi, not_impl_opt,
+                       bit_pow);
+      } else {
+        merge_bit_base(num_dashes, bi, body_sz, dashed_bi, not_impl_opt,
+                       bit_pow);
+      }
+      const auto time_end_opt = std::chrono::high_resolution_clock::now();
+
+      cout << "======== Inner block [" << bi << "] ========" << endl;
+      cout << "Base: " << time_end_base - time_start_base << endl;
+      cout << "Opt: " << time_end_opt - time_start_opt << endl;
+    }
   }
 }
 
-void time_not_max(size_t n, size_t dash_pos) {
+void time_not_max(size_t n, size_t dash_pos, bool do_all) {
   const size_t num_dashes = __builtin_popcount(dash_pos);
   const size_t body_sz = 1 << (n - num_dashes);
   const size_t bi = block_idx(n, num_dashes);
 
-  cout << "num_dashes: " << num_dashes << endl;
-
   size_t removed_di = next_dash(dash_pos, 0);
-  for (size_t i = 0; i < num_dashes && removed_di < n; i++) {
-    size_t removed_dash_pos = dash_pos ^ (1 << removed_di);
-    size_t sub_block = block_idx(n, removed_dash_pos);
-    size_t bit_pow = removed_di - i;
+  size_t removed_dash_pos = dash_pos ^ (1 << removed_di);
+  size_t sub_block = block_idx(n, removed_dash_pos);
 
-    const auto time_start_base = std::chrono::high_resolution_clock::now();
-    remove_bit_base(num_dashes, bi, body_sz, sub_block, not_impl_base,
-                    not_max_base, bit_pow);
-    const auto time_end_base = std::chrono::high_resolution_clock::now();
+  size_t body_size = 1 << (n - num_dashes);
+  size_t blocks = binom[n][num_dashes];
+  int bits = (n - num_dashes);
+  size_t band_size = body_size * blocks;
+  size_t index = 0;
 
-    const auto time_start_opt = std::chrono::high_resolution_clock::now();
-    if (bit_pow <= 4 && body_sz > 4) {
-      remove_bit_low1(num_dashes, bi, body_sz, sub_block, not_impl_opt,
-                      not_max_opt, bit_pow);
-    } else if (bit_pow >= 8) {
-      remove_bit_high(num_dashes, bi, body_sz, sub_block, not_impl_opt,
-                      not_max_opt, bit_pow);
-    } else {
-      remove_bit_base(num_dashes, bi, body_sz, sub_block, not_impl_opt,
-                      not_max_opt, bit_pow);
-    }
-    const auto time_end_opt = std::chrono::high_resolution_clock::now();
+  const auto time_start_base = std::chrono::high_resolution_clock::now();
+  // remove_bit_base(num_dashes, bi, body_sz, sub_block, not_impl_base,
+  //                 not_max_base, bit_pow);
+  const auto time_end_base = std::chrono::high_resolution_clock::now();
 
-    cout << "======== Dash removed [" << removed_di << "] ========" << endl;
-    cout << "Base: " << time_end_base - time_start_base << endl;
-    cout << "Opt: " << time_end_opt - time_start_opt << endl;
-
-    removed_di = next_dash(dash_pos, removed_di + 1);
+  const auto time_start_opt = std::chrono::high_resolution_clock::now();
+  // Going through blocks
+  if (band_start[num_dashes] % 256 == 0 && bits >= 8) {
+    remove_bit_1(not_max_opt, not_impl_opt, bits, &index, band_size,
+                 num_dashes);
   }
+
+  if (band_start[num_dashes] % 64 == 0 && bits >= 6) {
+    remove_bit_2(not_max_opt, not_impl_opt, bits, &index, band_size,
+                 num_dashes);
+  }
+
+  // Finer grained optimized.
+  if (band_start[num_dashes] % 8 == 0 && bits >= 3) {
+    remove_bit_3(not_max_opt, not_impl_opt, bits, &index, band_size,
+                 num_dashes);
+  }
+
+  // Clean up
+  remove_bit_cleanup(not_max_opt, not_impl_opt, bits, &index, band_size,
+                     num_dashes);
+  const auto time_end_opt = std::chrono::high_resolution_clock::now();
+
+  // TODO: implement the new optimization (bands_in_block)
+
+  cout << "======== Dash removed [" << removed_di << "] ========" << endl;
+  // cout << "Base: " << time_end_base - time_start_base << endl;
+  cout << "Opt [bands_in_block]: " << time_end_opt - time_start_opt << endl;
+
+  removed_di = next_dash(dash_pos, removed_di + 1);
 }
 
 int main(int argc, char **argv) {
@@ -538,11 +712,12 @@ int main(int argc, char **argv) {
       argv[0]);
 
   int opt;
+  bool do_all = false;
   size_t seed = 420;
   double density = 0.5;
 
   // Read argument
-  while ((opt = getopt(argc, argv, "s:d:h")) != -1) {
+  while ((opt = getopt(argc, argv, "s:d:ha")) != -1) {
     switch (opt) {
     case 's':
       if (optarg == nullptr || optarg[0] == '\0') {
@@ -557,6 +732,9 @@ int main(int argc, char **argv) {
         exit(EXIT_FAILURE);
       }
       density = std::stod(optarg);
+      break;
+    case 'a':
+      do_all = true;
       break;
     case 'h':
       cout << help_msg << endl;
@@ -573,7 +751,6 @@ int main(int argc, char **argv) {
   }
 
   const size_t n = std::stoull(argv[optind]);
-  // TODO: implement converting from string?
   const size_t dash_pos = std::stoull(argv[optind + 1]);
   const std::string type = argv[optind + 2];
 
@@ -583,12 +760,9 @@ int main(int argc, char **argv) {
   }
 
   const std::vector<bool> f = generate_random_input(n, seed, density);
-  bool *f_conv = new bool[1 << n];
-  std::copy(f.begin(), f.end(), f_conv);
 
-  init(n);
-  const size_t c = std::pow(3, n);
-  const size_t num_bytes = (c + 7) / 8;
+  const size_t c = 1 << n;
+  const size_t num_bytes = (std::pow(3, n) + 8 - 1) / 8;
 
   // Consider randomizing values in?
   not_impl_base = static_cast<u8 *>(calloc(num_bytes, sizeof(u8)));
@@ -596,17 +770,25 @@ int main(int argc, char **argv) {
   not_max_base = static_cast<u8 *>(calloc(num_bytes, sizeof(u8)));
   not_max_opt = static_cast<u8 *>(calloc(num_bytes, sizeof(u8)));
 
-  for (size_t v = 0; v < size_t(1 << n); v++) {
-    if (!f[v]) {
-      set(not_impl_base, idx(n, v, 0), true);
-      set(not_impl_opt, idx(n, v, 0), true);
+  std::vector<u8> data(num_bytes, 0);
+  for (size_t v = 0; v < c; v++) {
+    if (f[v]) {
+      data[v / 8] |= 1 << (v % 8);
     }
   }
 
+  init_precomp_arrays(n);
+  init_shuffle_mask();
+
+  for (size_t i = 0; i < num_bytes; i++) {
+    not_impl_opt[i] = ~data[i];
+    not_impl_base[i] = ~data[i];
+  }
+
   if (type == "impl") {
-    time_not_impl(n, dash_pos);
+    time_not_impl(n, dash_pos, do_all);
   } else {
-    time_not_max(n, dash_pos);
+    time_not_max(n, dash_pos, do_all);
   }
 
   return 0;
