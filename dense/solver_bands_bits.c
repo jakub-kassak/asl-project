@@ -1,12 +1,11 @@
 #include "../cost.h"
-#include "../header/solver_u64.h"
+#include "../header/solver_bands_bits.h"
 #include "../memory.h"
 #include "../timing.h"
 #include "../tsc_x86.h"
 #include "../utils/utils.h"
 #include <immintrin.h>
 
-typedef result_t term_set_t;
 typedef uint8_t u8;
 typedef uint64_t u64;
 typedef uint32_t u32;
@@ -50,42 +49,6 @@ static inline bool get(const uint8_t *arr, size_t i) {
 
 uint64_t inv_block_idx(int n, int k, size_t index);
 
-/**
- * After initializing for input size `n`:
- * Array of `n + 1` arrays.
- * For 0 <= i <= n, `binom[i]` is an array of `i + 1` integers, where
- * `binom[i][j]` is equal to the binomial coefficient `i` over `j`.
- */
-static size_t **binom;
-/**
- * After initializing for input size `n`:
- * Array of `n + 2` integers. `band_start[i]` is the total number of
- * implicants with fewer than `i` dashes. For i <= n, it is the index of
- * the first implicant with `i` dashes. For i = n + 1, it is the index one
- * past the last implicant.
- */
-static size_t *band_start;
-
-/// Initializes `binom` and `band_start` (see their documentation)
-static void init(size_t n) {
-  binom = malloc((n + 1) * sizeof(size_t *));
-
-  for (size_t i = 0; i < n + 1; i++) {
-    binom[i] = malloc((i + 1) * sizeof(size_t));
-    binom[i][0] = 1;
-    for (size_t j = 1; j < i; j++) {
-      binom[i][j] = binom[i - 1][j - 1] + binom[i - 1][j];
-    }
-    binom[i][i] = 1;
-  }
-
-  band_start = malloc((n + 2) * sizeof(size_t *));
-  band_start[0] = 0;
-  for (size_t i = 1; i <= n + 1; i++) {
-    band_start[i] = binom[n][i - 1] * (1 << (n - (i - 1))) + band_start[i - 1];
-  }
-}
-
 /// Returns number of bits set to 1 in `dashes`. Assumes only the first `n`
 /// bits of `dashes` are set.
 size_t count(const size_t n, size_t dashes) {
@@ -123,22 +86,6 @@ size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
 
   size_t p = 1 << (n - dash_count);
   return block_index * p + ((p - 1) & body);
-}
-
-implicant_t inv_idx(int n, int k, size_t index) {
-  size_t body_size = 1 << (n - k);
-  uint64_t dashes = inv_block_idx(n, k, index / body_size);
-  uint64_t body = index % body_size;
-
-  for (int i = 0; i < n; i++) {
-    if (dashes >> i & 1) {
-      size_t mask = (1 << i) - 1;
-
-      body = (body & mask) | ((body & ~mask) << 1);
-    }
-  }
-
-  return (implicant_t){.dashes = dashes, .vars = body};
 }
 
 size_t block_idx(int n, uint64_t dashes) {
@@ -194,19 +141,6 @@ size_t block_count(int total, int dashes) {
   return binom[total][dashes];
 }
 
-void print_implicant(implicant_t imp, int n) {
-  for (int i = n - 1; i >= 0; --i) {
-    uint64_t mask = 1ULL << i;
-    if (imp.dashes & mask) {
-      printf("-");
-    } else if (imp.vars & mask) {
-      printf("1");
-    } else {
-      printf("0");
-    }
-  }
-}
-
 static inline void merge_bit1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
                               u8 *not_imp, size_t bit_pow) {
   for (u64 internal = 0; internal < body_sz; internal += 32) {
@@ -253,8 +187,8 @@ static inline void reduce_bit1(u64 dash_n, u64 bi, uint64_t body_sz, u64 block,
   }
 }
 
-result_t solve(const size_t n, const bool *f, const bool verbose) {
-  init(n);
+void solve(const size_t n, uint8_t *data, const bool verbose) {
+  init_precomp_arrays(n);
 
   const size_t c = pow3(n);
   const size_t bytes = (c + 8 - 1) / 8;
@@ -262,16 +196,10 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
   TIMING_TRACK("start");
   MEMORY_START("not_implicant", c);
   uint8_t *not_implicant = (uint8_t *)calloc(bytes, sizeof(uint8_t));
-  TIMING_TRACK("calloc");
-
-  for (size_t v = 0; v < (1 << n); v++) {
-    ALGO_OP(1);
-    if (!f[v]) {
-      // the index of an implicant with no dashes is equal to the vars
-      // representation of the implicant
-      set(not_implicant, v, true);
-    }
+  for (size_t i = 0; i < bytes; i++) {
+    not_implicant[i] = ~data[i];
   }
+  TIMING_TRACK("calloc");
 
   for (int dash_count = 0; dash_count < n; dash_count++) {
     // compute the `not_implicant` array for band with `dash_count + 1` dashes...
@@ -381,28 +309,9 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
 
   TIMING_TRACK("not_maximal done");
 
-  term_set_t primes;
-  primes.count = 0;
-  size_t primes_allocated = 16;
-  primes.implicants =
-      (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
-
-  for (int dash_count = 0; dash_count < n + 1; dash_count++) {
-    size_t start = band_start[dash_count];
-    size_t end = band_start[dash_count + 1];
-    for (size_t i = start; i < end; i++) {
-      if (!get(not_implicant, i) && !get(not_maximal, i)) {
-        if (primes_allocated == primes.count) {
-          primes_allocated *= 2;
-          primes.implicants = (implicant_t *)realloc(
-              primes.implicants, sizeof(implicant_t) * primes_allocated);
-        }
-        primes.implicants[primes.count++] = inv_idx(n, dash_count, i - start);
-      }
-    }
+  for (size_t i = 0; i < bytes; i++) {
+    data[i] = ~not_implicant[i] & ~not_maximal[i];
   }
 
   TIMING_TRACK("final done");
-
-  return primes;
 }
