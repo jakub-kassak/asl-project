@@ -520,12 +520,12 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
   init_shuffle_mask();
 
   const size_t c = pow3(n);
-  const size_t bytes = (c + 7) / 8;
+  const size_t byte_count = (c + 8 - 1) / 8;
 
   TIMING_TRACK("start");
   MEMORY_START("not_implicant", c);
-  uint8_t *not_implicant = (uint8_t *)calloc(bytes, sizeof(uint8_t));
-  for (size_t i = 0; i < bytes; i++) {
+  uint8_t *not_implicant = (uint8_t *)calloc(byte_count, sizeof(uint8_t));
+  for (size_t i = 0; i < byte_count; i++) {
     not_implicant[i] = ~data[i];
   }
   TIMING_TRACK("calloc");
@@ -564,7 +564,7 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
   }
   MEMORY_DONE("not_implicant");
 
-  uint8_t *not_maximal = (uint8_t *)calloc(bytes, sizeof(uint8_t));
+  uint8_t *not_maximal = (uint8_t *)calloc(byte_count, sizeof(uint8_t));
 
   MEMORY_START("not_maximal", c);
   // Current dashes (band)
@@ -604,7 +604,7 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
 
   TIMING_TRACK("not_maximal done");
 
-  for (size_t i = 0; i < bytes; i++) {
+  for (size_t i = 0; i < byte_count; i++) {
     data[i] = ~not_implicant[i] & ~not_maximal[i];
   }
 
