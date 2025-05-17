@@ -1,5 +1,5 @@
-#include <cstdlib>
 #include <cmath>
+#include <cstdlib>
 #include <format>
 #include <iostream>
 #include <string>
@@ -14,7 +14,6 @@
 #include <unistd.h>
 
 operations global_operations = {.algo = 0, .support = 0};
-
 
 int timings_count = 0;
 timing timings[TIMING_CAPACITY];
@@ -34,7 +33,7 @@ int main(int argc, char **argv) {
     switch (opt) {
     case 's':
       if (optarg == nullptr || optarg[0] == '\0') {
-        cout << "'-d' needs an input" << endl;
+        cout << "'-s' needs an input" << endl;
         exit(EXIT_FAILURE);
       }
       seed = std::stoull(optarg);
@@ -74,7 +73,7 @@ int main(int argc, char **argv) {
     global_operations.B = 0;
     global_operations.C = 0;
     global_operations.D = 0;
-  } else if(TIMING_ACTIVE) {
+  } else if (TIMING_ACTIVE) {
     timings_count = 0;
   }
 
@@ -106,11 +105,13 @@ int main(int argc, char **argv) {
       if (timings_count > 0) {
         cout << timings[0].name << ": 0 (start)" << endl;
       }
-      for (int i = 1; i < timings_count; i++ ){
-        uint64_t since_start = timings[i].time-timings[0].time;
-        uint64_t delta = timings[i].time-timings[i-1].time;
+      for (int i = 1; i < timings_count; i++) {
+        uint64_t since_start = timings[i].time - timings[0].time;
+        uint64_t delta = timings[i].time - timings[i - 1].time;
 
-        cout << timings[i].name << ": " << delta << "\t(log: "<< std::log(delta) << ",\tsince start:" << since_start << ")" <<endl;
+        cout << timings[i].name << ": " << delta
+             << "\t(log: " << std::log(delta)
+             << ",\tsince start:" << since_start << ")" << endl;
       }
     } else {
       cout << run_instance.cycles_taken << endl;

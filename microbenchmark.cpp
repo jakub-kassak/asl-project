@@ -654,7 +654,7 @@ void time_not_impl(size_t n, size_t dash_pos, bool do_all) {
   }
 }
 
-void time_not_max(size_t n, size_t dash_pos, bool do_all) {
+void time_not_max(size_t n, size_t dash_pos) {
   const size_t num_dashes = __builtin_popcount(dash_pos);
   const size_t body_sz = 1 << (n - num_dashes);
   const size_t bi = block_idx(n, num_dashes);
@@ -697,8 +697,6 @@ void time_not_max(size_t n, size_t dash_pos, bool do_all) {
                      num_dashes);
   const auto time_end_opt = std::chrono::high_resolution_clock::now();
 
-  // TODO: implement the new optimization (bands_in_block)
-
   cout << "======== Dash removed [" << removed_di << "] ========" << endl;
   // cout << "Base: " << time_end_base - time_start_base << endl;
   cout << "Opt [bands_in_block]: " << time_end_opt - time_start_opt << endl;
@@ -708,7 +706,7 @@ void time_not_max(size_t n, size_t dash_pos, bool do_all) {
 
 int main(int argc, char **argv) {
   const std::string help_msg = std::format(
-      "Usage: {} [-s <seed>|-d <density>|-h] <n> <dash_pos> <impl|max>",
+      "Usage: {} [-s <seed>|-d <density>|-a|-h] <n> <dash_pos> <impl|max>",
       argv[0]);
 
   int opt;
@@ -788,7 +786,7 @@ int main(int argc, char **argv) {
   if (type == "impl") {
     time_not_impl(n, dash_pos, do_all);
   } else {
-    time_not_max(n, dash_pos, do_all);
+    time_not_max(n, dash_pos);
   }
 
   return 0;

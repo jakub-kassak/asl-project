@@ -23,7 +23,7 @@ def find_solvers(impl_dirs):
         r"^solver_(?P<solver>\w+)\.(?P<extension>c(pp)?)$"
     )
     include_directive_regex = re.compile(r'#include\s+".*solver_(?P<conv>\w+)\.h(pp)?"')
-    compile_flags_regex = re.compile(r'COMPILE_FLAGS\((?P<flags>[^)]*)\)')
+    compile_flags_regex = re.compile(r"COMPILE_FLAGS\((?P<flags>[^)]*)\)")
     solvers = []
     for impl_dir in impl_dirs:
         for fname in os.listdir(impl_dir):
@@ -157,7 +157,9 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
                     extra_flags = extra[0] if extra else ""
                     order_only = f" | {build_dir}" if build_dir != "." else ""
                     mkf.write(f"{build_dir}/{obj}: {dep_str}{order_only}\n")
-                    mkf.write(f"\t{compiler} {cflags}{extra_flags} {solver_flags} -c $< -o $@\n")
+                    mkf.write(
+                        f"\t{compiler} {cflags}{extra_flags} {solver_flags} -c $< -o $@\n"
+                    )
 
             # Executables
             targets = []
@@ -217,6 +219,20 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path):
 
             all_targets[config_name] = targets
             mkf.write(f"all_{config_name}: {' '.join(targets)}\n\n")
+
+        # Standalone Executables
+        standalones = [
+            (
+                "microbenchmark",
+                ["./generator.o", "../microbenchmark.cpp"],
+                "-std=c++20 -O3 -mbmi2 -mavx2 -march=native",
+            ),
+        ]
+        for exec_name, deps, flags in standalones:
+            dep_str = " ".join(deps)
+            target = f"{exec_name}"
+            mkf.write(f"{target}: {dep_str}\n")
+            mkf.write(f"\t$(CXX) {flags} {dep_str} -o $@\n\n")
 
         # Clean target
         mkf.write("clean:\n")

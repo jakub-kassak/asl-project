@@ -123,11 +123,18 @@ def plot_runtime(ax: plt.Axes, impls: list[str], max_n: int, seed: int, density:
 
     # Plot each implementation
     i = 0  # Consider hardcoding colormaps (since you already know then names)
-    colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
+    colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta", "darkslategrey"]
     all_runtimes = get_runtimes(impls, max_n, seed, density)
     for impl in impls:
         runtimes = [10e-9 * x for x in all_runtimes[impl]]
-        ax.plot(inputs, runtimes, c=colors[i], ls="solid", marker="o", markersize=3)
+        ax.plot(
+            inputs,
+            runtimes,
+            c=colors[i % len(colors)],
+            ls="solid",
+            marker="o",
+            markersize=3,
+        )
         ax.annotate(
             impl,
             xy=(inputs[-1], runtimes[-1]),
@@ -137,7 +144,7 @@ def plot_runtime(ax: plt.Axes, impls: list[str], max_n: int, seed: int, density:
             ),
             va="top",
             ha="right",
-            color=colors[i],
+            color=colors[i % len(colors)],
             size=6,
         )
         i += 1
@@ -185,7 +192,14 @@ def plot_performance(
     all_performances = get_performances(impls, max_n, seed, density)
     for impl in impls:
         performances = all_performances[impl]
-        ax.plot(inputs, performances, c=colors[i], ls="solid", marker="o", markersize=3)
+        ax.plot(
+            inputs,
+            performances,
+            c=colors[i % len(colors)],
+            ls="solid",
+            marker="o",
+            markersize=3,
+        )
         ax.annotate(
             impl,
             xy=(inputs[-1], performances[-1]),
@@ -195,7 +209,7 @@ def plot_performance(
             ),
             va="top",
             ha="right",
-            color=colors[i],
+            color=colors[i % len(colors)],
             size=6,
         )
         i += 1
@@ -285,7 +299,7 @@ def plot_roofline(
         ax.plot(
             intensities,
             performances,
-            color=colors[i],
+            color=colors[i % len(colors)],
             marker="o",
             markersize=3,
             mew=1,
@@ -308,7 +322,7 @@ def plot_roofline(
             size=7,
             ha=("right" if impl != "u64_lattice" else "left"),
             va="top",
-            c=colors[i],
+            c=colors[i % len(colors)],
         )
         # for j in range(len(inputs)):
         for j in [0, len(inputs) - 1]:
@@ -321,7 +335,7 @@ def plot_roofline(
                 size=6,
                 va="top",
                 ha="center",
-                c=colors[i],
+                c=colors[i % len(colors)],
             )
 
         i += 1
