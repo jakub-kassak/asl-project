@@ -1,3 +1,6 @@
+// build directive: DO NOT COMPILE
+// This solver has UB. Check by running after compilation with -fsanitize=undefined.
+
 #include "../cost.h"
 #include "../header/solver_u32_lattice_bits.h"
 #include "../memory.h"

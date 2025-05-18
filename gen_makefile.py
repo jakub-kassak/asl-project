@@ -27,6 +27,7 @@ def find_solvers(impl_dirs):
     )
     include_directive_regex = re.compile(r'#include\s+".*solver_(?P<conv>\w+)\.h(pp)?"')
     compile_flags_regex = re.compile(r"COMPILE_FLAGS\((?P<flags>[^)]*)\)")
+    do_not_compile_directive_regex = re.compile(r'build directive: DO NOT COMPILE')
     solvers = []
     for impl_dir in impl_dirs:
         for fname in os.listdir(impl_dir):
@@ -38,6 +39,16 @@ def find_solvers(impl_dirs):
             conv = None
             flags = ""
             path = os.path.join(impl_dir, fname)
+            do_not_compile = False
+            with open(path, "r") as f:
+                for line in f:
+                    im = do_not_compile_directive_regex.search(line)
+                    if im:
+                        do_not_compile = True
+                        break
+            if do_not_compile:
+                sys.stderr.write(f"Skipping {fname} (marked as \"DO NOT COMPILE\" -> check the source file)\n")
+                continue
             with open(path, "r") as f:
                 for line in f:
                     im = include_directive_regex.search(line)
