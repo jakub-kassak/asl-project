@@ -123,7 +123,7 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path, tester_path, conse
                 cxxflags = "-g -O0 -std=c++20"
             else:
                 cflags = "-O3 -mbmi2 -mavx2" + ("" if conservative_architecture else " -march=native")
-                cxxflags = "-std=c++20"
+                cxxflags = "-O3 -std=c++20"
 
             # Shared C++ object files
             mkf.write(f"# Shared C++ object files for {config_name}\n")
