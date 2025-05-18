@@ -1,3 +1,6 @@
+// build directive: DO NOT COMPILE
+// This solver has UB. Check by running after compilation with -fsanitize=undefined.
+
 #include <immintrin.h>
 
 #include "../cost.h"
