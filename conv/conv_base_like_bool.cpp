@@ -24,7 +24,7 @@ size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
 }
 
 run_result run_solve(const size_t n, const std::vector<bool> &f,
-                     const bool verbose) {
+                     const bool verbose, const bool just_time) {
   assert(n <= 8 * sizeof(uint64_t));
 
   const size_t c = 1 << n;
@@ -51,18 +51,20 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
 
   std::vector<uni_implicant> implicants;
 
-  for (size_t i = 0; i < pow3(n); i++) {
-    if (data[i]) {
-      uint64_t vars = 0;
-      uint64_t dashes = 0;
-      size_t r = i;
-      for (size_t j = 0; j < n; j++) {
-        const size_t d = r % 3;
-        r /= 3;
-        vars |= (uint64_t)(d == 1) << j;
-        dashes |= (uint64_t)(d / 2) << j;
+  if (!just_time) {
+    for (size_t i = 0; i < pow3(n); i++) {
+      if (data[i]) {
+        uint64_t vars = 0;
+        uint64_t dashes = 0;
+        size_t r = i;
+        for (size_t j = 0; j < n; j++) {
+          const size_t d = r % 3;
+          r /= 3;
+          vars |= (uint64_t)(d == 1) << j;
+          dashes |= (uint64_t)(d / 2) << j;
+        }
+        implicants.push_back({ .vars = vars, .dashes = dashes });
       }
-      implicants.push_back({ .vars = vars, .dashes = dashes });
     }
   }
 

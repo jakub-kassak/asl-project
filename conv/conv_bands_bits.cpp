@@ -42,7 +42,7 @@ static uni_implicant inv_idx(int n, int k, size_t index) {
 }
 
 run_result run_solve(const size_t n, const std::vector<bool> &f,
-                     const bool verbose) {
+                     const bool verbose, const bool just_time) {
   assert(n <= 8 * sizeof(uint64_t));
 
   const size_t c = 1 << n;
@@ -70,12 +70,14 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
 
   std::vector<uni_implicant> implicants;
 
-  for (size_t dash_count = 0; dash_count <= n; dash_count++) {
-    const size_t start_impl_idx = band_start[dash_count];
-    const size_t end_impl_idx = band_start[dash_count + 1];
-    for (size_t impl_idx = start_impl_idx; impl_idx < end_impl_idx; impl_idx++) {
-      if (data[impl_idx / 8] & (1 << (impl_idx % 8))) {
-        implicants.push_back(inv_idx(n, dash_count, impl_idx - start_impl_idx));
+  if (!just_time) {
+    for (size_t dash_count = 0; dash_count <= n; dash_count++) {
+      const size_t start_impl_idx = band_start[dash_count];
+      const size_t end_impl_idx = band_start[dash_count + 1];
+      for (size_t impl_idx = start_impl_idx; impl_idx < end_impl_idx; impl_idx++) {
+        if (data[impl_idx / 8] & (1 << (impl_idx % 8))) {
+          implicants.push_back(inv_idx(n, dash_count, impl_idx - start_impl_idx));
+        }
       }
     }
   }
