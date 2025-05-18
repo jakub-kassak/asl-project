@@ -174,6 +174,7 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path, tester_path, conse
             for _, solver, conv, _, _ in solvers:
                 conv_src = os.path.join(rel_conv, f"conv_{conv}.cpp")
                 test_path = os.path.join(rel_correctness, f"correctness_{solver}")
+                tstf.write(f"echo \"TESTING {solver}\"\n")
                 tstf.write(f"{test_path}\n")
                 execs = [
                     (
