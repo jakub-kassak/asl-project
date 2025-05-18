@@ -24,7 +24,7 @@ std::pair<uint64_t, uint64_t> unrho(uint64_t x, int n) {
 }
 
 run_result run_solve(const size_t n, const std::vector<bool> &f,
-                     const bool verbose) {
+                     const bool verbose, const bool just_time) {
   assert(n <= 8 * sizeof(uint64_t));
 
   const size_t c = 1 << n;
@@ -49,10 +49,12 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
 
   std::vector<uni_implicant> implicants;
 
-  D.iter_sorted([&](HS_WORD xter) {
-    auto [a, u] = unrho(xter, n);
-    implicants.push_back({.vars = a, .dashes = u});
-  });
+  if (!just_time) {
+    D.iter_sorted([&](HS_WORD xter) {
+      auto [a, u] = unrho(xter, n);
+      implicants.push_back({.vars = a, .dashes = u});
+    });
+  }
 
   return {.implicants = implicants,
           .time_taken = time_end - time_start,

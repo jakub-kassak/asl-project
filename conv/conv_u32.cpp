@@ -10,7 +10,7 @@ const size_t min_n = 0;
 const size_t max_n = 32;
 
 run_result run_solve(const size_t n, const std::vector<bool> &f,
-                     const bool verbose) {
+                     const bool verbose, const bool just_time) {
   assert(n <= 8 * sizeof(uint32_t));
 
   const size_t c = 1 << n;
@@ -29,9 +29,11 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
 
   std::vector<uni_implicant> implicants(result.count);
 
-  for (size_t i = 0; i < result.count; i++) {
-    const implicant_t implicant = result.implicants[i];
-    implicants[i] = {.vars = implicant.vars, .dashes = implicant.dashes};
+  if (!just_time) {
+    for (size_t i = 0; i < result.count; i++) {
+      const implicant_t implicant = result.implicants[i];
+      implicants[i] = {.vars = implicant.vars, .dashes = implicant.dashes};
+    }
   }
 
   free(result.implicants);

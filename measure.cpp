@@ -77,7 +77,7 @@ int main(int argc, char **argv) {
     timings_count = 0;
   }
 
-  const auto run_instance = run_solve(n, f, verbose);
+  const auto run_instance = run_solve(n, f, verbose, true);
 
   if (COST_ACTIVE) {
     if (verbose) {

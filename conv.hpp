@@ -40,4 +40,6 @@ extern const size_t max_n;
 
 /// A unified endpoint for calling the (optimized) implementation that the
 /// current binary has been linked with
-run_result run_solve(size_t n, const std::vector<bool> &f, const bool verbose);
+/// @param just_time  Only care about the timing result data; the returned prime implicants
+///                   are permitted to be anything
+run_result run_solve(size_t n, const std::vector<bool> &f, bool verbose, bool just_time);

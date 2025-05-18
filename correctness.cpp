@@ -253,7 +253,7 @@ int main(int argc, char **argv) {
     }
 
     const std::vector<uni_implicant> sol_implicants =
-        run_solve(ti.n, ti.f, false).implicants;
+        run_solve(ti.n, ti.f, false, false).implicants;
     bool fail = false;
     if (!implicant_set_no_duplicates(ref_implicants)) {
       std::cout << "The solutions under test has DUPLICATES! (bad)"
