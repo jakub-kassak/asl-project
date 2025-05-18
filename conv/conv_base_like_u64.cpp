@@ -2,6 +2,7 @@
 #include "../tsc_x86.h"
 #include <cassert>
 #include <chrono>
+#include <cstring>
 #include "../utils/utils.h"
 
 extern "C" {
@@ -30,7 +31,11 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
   const size_t c = 1 << n;
   assert(f.size() == c);
 
-  std::vector<uint64_t> data(pow3(n - trits_in_block) * 4, 0);
+  const size_t block_size = sizeof(uint64_t) * 4;
+  const size_t alloc_size = block_size * pow3(n - trits_in_block);
+  uint64_t *const data = (uint64_t *)aligned_alloc(block_size, alloc_size);
+  memset(data, 0, alloc_size);
+  
   for (size_t v = 0; v < c; v++) {
     if (f[v]) {
       const size_t ix = idx(n, v, 0);
@@ -67,6 +72,8 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
       implicants.push_back({ .vars = vars, .dashes = dashes });
     }
   }
+
+  free(data);
 
   return {.implicants = implicants,
           .time_taken = time_end - time_start,
