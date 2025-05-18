@@ -9,7 +9,7 @@
 // Based on `solver_u64_lattice_mem_pow3` by chaning operations to
 // be on whole words of bits instead of `bool`s.
 
-size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
+static size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   size_t res = 0;
   size_t p = 1;
   for (size_t i = 0; i < n; i++) {
@@ -21,7 +21,7 @@ size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   return res;
 }
 
-const uint64_t masks[5][4] = {
+static const uint64_t masks[5][4] = {
   { 0b0100100100100100100100100100100100100100100100100100100100100100ULL,
     0b0010010010010010010010010010010010010010010010010010010010010010ULL,
     0b1001001001001001001001001001001001001001001001001001001001001001ULL,
