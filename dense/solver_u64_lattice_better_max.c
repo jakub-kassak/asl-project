@@ -96,7 +96,7 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
       // We mark all implicants that the implicant represented by `v` as not
       // maximal.
 
-      const size_t stack_size = 4 * n;
+      const size_t stack_size = 4 * (n + 1);
       uint64_t st_vars[stack_size];
       uint64_t st_dashes[stack_size];
       uint64_t st_undetermined[stack_size];

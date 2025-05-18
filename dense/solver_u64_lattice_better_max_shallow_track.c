@@ -93,16 +93,18 @@ result_t solve(const size_t n, const bool *f, const bool verbose) {
         not_maximal[v - 2 * pow3[tz]] = true;
       }
     }
-    size_t p = 0;
-    while (((dashes >> p) & 1) == 0 && ((vars >> p) & 1) == 0) {
-      dashes |= 1 << p;
-      p++;
-    }
-    if ((dashes >> p) & 1) {
-      dashes &= ~(1 << p);
-      vars |= (1 << p);
-    } else {
-      vars &= ~(1 << p);
+    if (v != 0) {
+      size_t p = 0;
+      while (((dashes >> p) & 1) == 0 && ((vars >> p) & 1) == 0) {
+        dashes |= 1 << p;
+        p++;
+      }
+      if ((dashes >> p) & 1) {
+        dashes &= ~(1 << p);
+        vars |= (1 << p);
+      } else {
+        vars &= ~(1 << p);
+      }
     }
   }
   MEMORY_DONE("not_maximal");
