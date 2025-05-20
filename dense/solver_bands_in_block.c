@@ -61,7 +61,8 @@ static inline void set(uint8_t *arr, size_t i, bool val) {
 
 size_t count(const size_t n, size_t dashes) {
   size_t c = 0;
-  for (size_t i = 0; i < n; i++) c += (dashes >> i & 1);
+  for (size_t i = 0; i < n; i++)
+    c += (dashes >> i & 1);
   return c;
 }
 
@@ -139,7 +140,8 @@ int is_dash(uint64_t dashes, int index) { return (dashes & (1UL << index)); }
 // (0--00-0, 0b10)  => 0b10
 // (0--00-0, 0b100) => 0b1000
 int next_dash(uint64_t dashes, int index) {
-  while (index < 32 && !is_dash(dashes, index)) index += 1;
+  while (index < 32 && !is_dash(dashes, index))
+    index += 1;
   return index;
 }
 
@@ -158,44 +160,25 @@ void print_m256i(__m256i vec) {
   printf("\n");
 }
 
+// requires not_impl to be zeroed out
 static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
                                   u8 *not_imp, size_t bit_pow) {
   u64 bit = 1L << bit_pow;
-  if (body_sz < 32) {
-    // load
-    size_t prev_id = band_start[dash_n] + bi * body_sz * 2; // 0100-
-    u64 vals = acc8(not_imp, prev_id);
-
-    // compute
-    u64 dashed_holed =
-        (vals & b_msk[bit_pow]) | ((vals & ~b_msk[bit_pow]) >> bit);
-    u64 mask = (1l << body_sz) - 1;
-    u64 dashed = _pext_u64(dashed_holed, b_msk[bit_pow]);
-    dashed &= mask;
-
-    // store
-    size_t curr_id = band_start[dash_n + 1] + block * body_sz; // 01-0-
-    acc8(not_imp, curr_id) &= ~(mask << curr_id % 8);
-    acc8(not_imp, curr_id) |= dashed << curr_id % 8;
-    return;
-  }
   for (u64 internal = 0; internal < body_sz; internal += 32) {
     // load
     size_t prev_id =
         band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
-    u64 vals = acc8(not_imp, prev_id);
+    u64 vals = ((u64 *)not_imp)[prev_id / 64];
 
-    // compute
     u64 dashed_holed =
         (vals & b_msk[bit_pow]) | ((vals & ~b_msk[bit_pow]) >> bit);
+
     u64 dashed = _pext_u64(dashed_holed, b_msk[bit_pow]);
 
     // store
     size_t curr_id =
         band_start[dash_n + 1] + block * body_sz + internal; // 01-0-
-    u64 x = acc8(not_imp, curr_id);
-    acc8(not_imp, curr_id) |= dashed;
-    u64 y = acc8(not_imp, curr_id);
+    ((u64 *)not_imp)[curr_id / 64] |= dashed << curr_id % 64;
   }
 }
 
@@ -385,8 +368,8 @@ static void init_shuffle_mask() {
 }
 
 static inline void remove_bit_u256(u8 *not_maximal, u8 *not_implicant, int bits,
-                                size_t *index, size_t band_size,
-                                size_t dashes) {
+                                   size_t *index, size_t band_size,
+                                   size_t dashes) {
   for (; *index < band_size - 255; *index += 256) {
     size_t actual_index = (band_start[dashes] + *index) / 8;
     __m256i not_imp =
@@ -445,8 +428,8 @@ static inline void remove_bit_u256(u8 *not_maximal, u8 *not_implicant, int bits,
 }
 
 static inline void remove_bit_u64(u8 *not_maximal, u8 *not_implicant, int bits,
-                                size_t *index, size_t band_size,
-                                size_t dashes) {
+                                  size_t *index, size_t band_size,
+                                  size_t dashes) {
   for (; *index < band_size - 63; *index += 64) {
     size_t actual_index = (band_start[dashes] + *index) / 8;
     uint64_t not_imp = *((uint64_t *)&not_implicant[actual_index]);
@@ -481,8 +464,8 @@ static inline void remove_bit_u64(u8 *not_maximal, u8 *not_implicant, int bits,
 }
 
 static inline void remove_bit_u8(u8 *not_maximal, u8 *not_implicant, int bits,
-                                size_t *index, size_t band_size,
-                                size_t dashes) {
+                                 size_t *index, size_t band_size,
+                                 size_t dashes) {
   for (; *index < band_size - 7; *index += 8) {
     size_t actual_index = (band_start[dashes] + *index) / 8;
     uint8_t not_imp = not_implicant[actual_index];
@@ -513,9 +496,9 @@ static inline void remove_bit_u8(u8 *not_maximal, u8 *not_implicant, int bits,
   }
 }
 
-static inline void remove_bit_base(u8 *not_maximal, u8 *not_implicant,
-                                      int bits, size_t *index, size_t band_size,
-                                      size_t dashes) {
+static inline void remove_bit_base(u8 *not_maximal, u8 *not_implicant, int bits,
+                                   size_t *index, size_t band_size,
+                                   size_t dashes) {
   for (; *index < band_size; *index += 1) {
     bool close_implicant = false;
     for (int b = 0; b < bits; b++) {
@@ -537,12 +520,14 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
   init_shuffle_mask();
 
   const size_t c = pow3(n);
-  const size_t byte_count = (c + 8 - 1) / 8;
+  const size_t bytes = (c + 7) / 8;
+  const size_t c2 = 1ull << n;
+  const size_t bytes_data = (c2 + 7) / 8;
 
   TIMING_TRACK("start");
   MEMORY_START("not_implicant", c);
-  uint8_t *not_implicant = (uint8_t *)calloc(byte_count, sizeof(uint8_t));
-  for (size_t i = 0; i < byte_count; i++) {
+  uint8_t *not_implicant = (uint8_t *)calloc(bytes, sizeof(uint8_t));
+  for (size_t i = 0; i < bytes_data; i++) {
     not_implicant[i] = ~data[i];
   }
   TIMING_TRACK("calloc");
@@ -563,7 +548,7 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
       for (size_t bi = 0; bi < inner_block_count; bi++) {
         MEMORY_MARKER("bi");
         size_t dashed_block = block_count(i, dashes + 1) + bi;
-        if (false && bit_pow <= 2 && body_size > 4) {
+        if (bit_pow <= 2 && body_size >= 32) {
           merge_bit_low1(dashes, bi, body_size, dashed_block, not_implicant,
                          bit_pow);
         } else if (bit_pow >= 3 && bit_pow <= 6 && body_size > 4) {
@@ -581,7 +566,7 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
   }
   MEMORY_DONE("not_implicant");
 
-  uint8_t *not_maximal = (uint8_t *)calloc(byte_count, sizeof(uint8_t));
+  uint8_t *not_maximal = (uint8_t *)calloc(bytes, sizeof(uint8_t));
 
   MEMORY_START("not_maximal", c);
   // Current dashes (band)
@@ -596,32 +581,35 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
 
     // Going through blocks
     if (band_start[dashes] % 256 == 0 && bits >= 8) {
-      remove_bit_u256(not_maximal, not_implicant, bits, &index, band_size, dashes);
+      remove_bit_u256(not_maximal, not_implicant, bits, &index, band_size,
+                      dashes);
     }
 
     if (band_start[dashes] % 64 == 0 && bits >= 6) {
-      remove_bit_u64(not_maximal, not_implicant, bits, &index, band_size, dashes);
+      remove_bit_u64(not_maximal, not_implicant, bits, &index, band_size,
+                     dashes);
     } else {
       COST_OP_A(band_size);
     }
 
     // Finer grained optimized.
     if (band_start[dashes] % 8 == 0 && bits >= 3) {
-      remove_bit_u8(not_maximal, not_implicant, bits, &index, band_size, dashes);
+      remove_bit_u8(not_maximal, not_implicant, bits, &index, band_size,
+                    dashes);
     } else {
       COST_OP_B(band_size);
     }
 
     // Clean up
     remove_bit_base(not_maximal, not_implicant, bits, &index, band_size,
-                       dashes);
+                    dashes);
   }
 
   MEMORY_DONE("not_maximal");
 
   TIMING_TRACK("not_maximal done");
 
-  for (size_t i = 0; i < byte_count; i++) {
+  for (size_t i = 0; i < bytes; i++) {
     data[i] = ~not_implicant[i] & ~not_maximal[i];
   }
 
