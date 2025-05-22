@@ -12,14 +12,8 @@ from subprocess import Popen, PIPE
 plt.rcParams["font.family"] = "Ubuntu Mono"
 beta = 14.7368
 core = 0
-cores = sorted(
-    {
-        int(open(f"/sys/devices/system/cpu/cpu{cpu}/topology/core_id").read().strip())
-        for cpu in range(psutil.cpu_count())
-        if os.path.exists(f"/sys/devices/system/cpu/cpu{cpu}/topology/core_id")
-    }
-)
 num_cores = psutil.cpu_count(logical=False)
+cores = [x for x in range(len(num_cores))]
 
 
 def bold(text: str) -> str:
@@ -43,11 +37,11 @@ def get_data(
         core = (core + 1) % num_cores
 
     res = []
-    for n in range(2, max_n + 1):
+    for n in range(5, max_n + 1):
         async_args = [
             "taskset",
             "-c",
-            str(cores[curr_core % num_cores]),
+            str(cores[curr_core]),
             f"build/{binary_type}_{impl}",
             "-s",
             str(seed),
@@ -84,9 +78,6 @@ def get_data(
             num_cycles = int(num_cycles_line.split()[0])
             ns = int(ns_line.split()[0])
             res.append((num_cycles, ns))
-
-    if run_async:
-        core = (core + 1) % num_cores
 
     return {impl: res}
 
@@ -186,7 +177,7 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[str], max_n: in
 
     # Set ticks & horizontal lines
     ax.set_yscale("log", base=10)
-    inputs = [x for x in range(2, max_n + 1)]
+    inputs = [x for x in range(5, max_n + 1)]
     y_ticks = [10**x for x in range(-6, 6)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
@@ -253,7 +244,7 @@ def plot_performance(
     ax.yaxis.set_label_coords(-0.05, 1.0)
 
     # Set ticks & horizontal lines
-    inputs = [x for x in range(2, max_n + 1)]
+    inputs = [x for x in range(5, max_n + 1)]
     y_ticks = [2**x for x in range(-10, 11)]
     # y_ticks = [2 * x for x in range(0, 17)]
     ax.xaxis.set_ticks(inputs)
@@ -416,7 +407,7 @@ def plot_roofline(
 
     colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
     i = 0
-    inputs = [n for n in range(2, max_n + 1)]
+    inputs = [n for n in range(5, max_n + 1)]
     lines = []
     for impl in impls:
         performances = all_performances[impl]
@@ -538,6 +529,7 @@ if __name__ == "__main__":
             performances = get_performances(ops, timings)
             roofline = True
         case "runtime":
+            pass
             timings = get_timings(impls, max_n, seed, density)
             runtimes = get_runtimes(timings)
         case "performance":
