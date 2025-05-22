@@ -1,4 +1,3 @@
-from matplotlib.artist import allow_rasterization
 import matplotlib.pyplot as plt
 import numpy as np
 import argparse
@@ -16,8 +15,11 @@ plt.rcParams["font.family"] = "Ubuntu Mono"
 
 
 def get_data_async(
-    data_type: str, impl: str, max_n: int, seed: int, density: float, core: int
-) -> dict[str, list[int]]:
+    binary_type: str, impl: str, max_n: int, seed: int, density: float, core: int
+) -> dict[str, list[int | tuple[int, int]]]:
+    if binary_type not in ["cost", "timing"]:
+        return {}
+
     res = []
     for n in range(2, max_n + 1):
         p = Popen(
@@ -25,7 +27,7 @@ def get_data_async(
                 "taskset",
                 "-c",
                 str(core),
-                f"build/{"cost" if data_type == "ops" else "timing"}_{impl}",
+                f"build/{binary_type}_{impl}",
                 "-s",
                 str(seed),
                 "-d",
@@ -37,11 +39,11 @@ def get_data_async(
         )
         stdout, err = p.communicate()
         if err:
-            print(f"Error while calling 'cost_{impl}': {err}")
+            print(f"Error while calling '{binary_type}_{impl}': {err}")
             exit(1)
         p.terminate()
 
-        if data_type == "ops":
+        if binary_type == "cost":
             num_ops_line, _ = stdout.decode("utf-8").split("\n")[:-1]
             num_ops = int(num_ops_line.split()[0])
             res.append(num_ops)
@@ -49,7 +51,8 @@ def get_data_async(
             num_cycles_line, ns_line = stdout.decode("utf-8").split("\n")[:-1]
             num_cycles = int(num_cycles_line.split()[0])
             ns = int(ns_line.split()[0])
-            res.append(num_cycles if data_type == "cycles" else ns)
+            # res.append(num_cycles if data_type == "cycles" else ns)
+            res.append((num_cycles, ns))
 
     return {impl: res}
 
@@ -62,7 +65,7 @@ def get_ops(
         futures = []
         for impl in impls:
             future = executor.submit(
-                get_data_async, "ops", impl, max_n, seed, density, core
+                get_data_async, "cost", impl, max_n, seed, density, core
             )
             futures.append(future)
             core += 2  # offset of physical cores
@@ -73,52 +76,40 @@ def get_ops(
     return ops
 
 
-def get_cycles(
+def get_timings(
     impls: list[str], max_n: int, seed: int, density: float
-) -> dict[str, list[int]]:
+) -> dict[str, list[tuple[int, int]]]:
     core = 0
     with ProcessPoolExecutor() as executor:
         futures = []
         for impl in impls:
             future = executor.submit(
-                get_data_async, "cycles", impl, max_n, seed, density, core
+                get_data_async, "timing", impl, max_n, seed, density, core
             )
             futures.append(future)
             core += 2  # offset of physical cores
 
         results = [future.result() for future in futures]
-        cycles = {k: v for d in results for k, v in d.items()}
+        timings = {k: v for d in results for k, v in d.items()}
 
+    return timings
+
+
+def get_cycles(timings: dict[str, list[tuple[int, int]]]) -> dict[str, list[int]]:
+    cycles = {k: [x[0] for x in v] for k, v in timings.items()}
     return cycles
 
 
-def get_runtimes(
-    impls: list[str], max_n: int, seed: int, density: float
-) -> dict[str, list[int]]:
-    core = 0
-    with ProcessPoolExecutor() as executor:
-        futures = []
-        for impl in impls:
-            future = executor.submit(
-                get_data_async, "runtimes", impl, max_n, seed, density, core
-            )
-            futures.append(future)
-            core += 2  # offset of physical cores
-
-        results = [future.result() for future in futures]
-        runtimes = {k: [int(x) for x in v] for d in results for k, v in d.items()}
-
+def get_runtimes(timings: dict[str, list[tuple[int, int]]]) -> dict[str, list[int]]:
+    runtimes = {k: [x[1] for x in v] for k, v in timings.items()}
     return runtimes
 
 
 def get_performances(
-    impls: list[str], max_n: int, seed: int, density: float
+    ops: dict[str, list[int]], timings: dict[str, list[tuple[int, int]]]
 ) -> dict[str, list[float]]:
-    ops_dict = get_ops(impls, max_n, seed, density)
-    cycles_dict = get_cycles(impls, max_n, seed, density)
-    performances = {
-        k: [a / b for a, b in zip(ops_dict[k], cycles_dict[k])] for k in ops_dict
-    }
+    cycles = get_cycles(timings)
+    performances = {k: [a / b for a, b in zip(ops[k], cycles[k])] for k in ops}
 
     return performances
 
@@ -133,7 +124,7 @@ def init_plot():
     return ax
 
 
-def plot_runtime(impls: list[str], max_n: int, seed: int, density: float):
+def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[str], max_n: int):
     ax = init_plot()
     # Set labels
     ax.xaxis.label.set(text="Input Size (n)", size=8)
@@ -160,7 +151,6 @@ def plot_runtime(impls: list[str], max_n: int, seed: int, density: float):
     # Plot each implementation
     i = 0  # Consider hardcoding colormaps (since you already know then names)
     colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta", "darkslategrey"]
-    all_runtimes = get_runtimes(impls, max_n, seed, density)
     for impl in impls:
         runtimes = [10e-9 * x for x in all_runtimes[impl]]
         ax.plot(
@@ -186,7 +176,9 @@ def plot_runtime(impls: list[str], max_n: int, seed: int, density: float):
         i += 1
 
 
-def plot_performance(impls: list[str], max_n: int, seed: int, density: float):
+def plot_performance(
+    all_performances: dict[str, list[float]], impls: list[str], max_n: int
+):
     ax = init_plot()
     # Set labels
     ax.xaxis.label.set(text="Input Size (n)", size=8)
@@ -224,7 +216,6 @@ def plot_performance(impls: list[str], max_n: int, seed: int, density: float):
     # Plot each implementation
     i = 0  # Consider hardcoding colormaps (since you already know then names)
     colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
-    all_performances = get_performances(impls, max_n, seed, density)
     for impl in impls:
         performances = all_performances[impl]
         ax.plot(
@@ -250,7 +241,12 @@ def plot_performance(impls: list[str], max_n: int, seed: int, density: float):
         i += 1
 
 
-def plot_roofline(impls: list[str], max_n: int, seed: int, density: float):
+def plot_roofline(
+    all_performances: dict[str, list[float]],
+    all_ops: dict[str, list[int]],
+    impls: list[str],
+    max_n: int,
+):
     ax = init_plot()
     # Set labels
     ax.xaxis.label.set(text="I(n) [ops / bytes]", size=8)
@@ -324,8 +320,6 @@ def plot_roofline(impls: list[str], max_n: int, seed: int, density: float):
     colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
     i = 0
     inputs = [n for n in range(2, max_n + 1)]
-    all_performances = get_performances(impls, max_n, seed, density)
-    all_ops = get_ops(impls, max_n, seed, density)
     for impl in impls:
         performances = all_performances[impl]
         ops = all_ops[impl]
@@ -412,26 +406,43 @@ if __name__ == "__main__":
     plot_type = str(args.plot_type)
     impls = args.impls
 
+    ops = {}
+    timings = {}
+    runtimes = {}
+    cycles = {}
+    performances = {}
+
     os.makedirs("out", exist_ok=True)
     match plot_type:
         case "all":
-            plot_runtime(impls, max_n, seed, density)
-            save_plot("runtime", name)
-            plot_performance(impls, max_n, seed, density)
-            save_plot("performance", name)
-            plot_roofline(impls, max_n, seed, density)
-            save_plot("roofline", name)
+            ops = get_ops(impls, max_n, seed, density)
+            timings = get_timings(impls, max_n, seed, density)
+            runtimes = get_runtimes(timings)
+            cycles = get_cycles(timings)
+            performances = get_performances(ops, timings)
         case "runtime":
-            plot_runtime(impls, max_n, seed, density)
-            save_plot(plot_type, name)
+            timings = get_timings(impls, max_n, seed, density)
+            runtimes = get_runtimes(timings)
         case "performance":
-            plot_performance(impls, max_n, seed, density)
-            save_plot(plot_type, name)
+            ops = get_ops(impls, max_n, seed, density)
+            timings = get_timings(impls, max_n, seed, density)
+            performances = get_performances(ops, timings)
         case "roofline":
-            plot_roofline(impls, max_n, seed, density)
-            save_plot(plot_type, name)
+            ops = get_ops(impls, max_n, seed, density)
+            timings = get_timings(impls, max_n, seed, density)
+            performances = get_performances(ops, timings)
         case _:
             print(
                 "Plot type must be either 'all', 'runtime', 'performance', or 'roofline'"
             )
             exit(1)
+
+    if runtimes:
+        plot_runtime(runtimes, impls, max_n)
+        save_plot("runtime", name)
+    if performances:
+        plot_performance(performances, impls, max_n)
+        save_plot("performance", name)
+    if performances and ops:
+        plot_roofline(performances, ops, impls, max_n)
+        save_plot("roofline", name)
