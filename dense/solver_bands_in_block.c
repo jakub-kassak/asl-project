@@ -588,16 +588,12 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
     if (band_start[dashes] % 64 == 0 && bits >= 6) {
       remove_bit_u64(not_maximal, not_implicant, bits, &index, band_size,
                      dashes);
-    } else {
-      COST_OP_A(band_size);
     }
 
     // Finer grained optimized.
     if (band_start[dashes] % 8 == 0 && bits >= 3) {
       remove_bit_u8(not_maximal, not_implicant, bits, &index, band_size,
                     dashes);
-    } else {
-      COST_OP_B(band_size);
     }
 
     // Clean up

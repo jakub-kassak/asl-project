@@ -152,11 +152,9 @@ static void init_precomp_arrays(size_t n) {
     binom[i][i] = 1;
   }
 
-  band_start = (size_t *)malloc((n + 2) * sizeof(size_t));
+  band_start = (size_t *)malloc(2 * sizeof(size_t));
   band_start[0] = 0;
-  for (size_t i = 1; i <= n + 1; i++) {
-    band_start[i] = binom[n][i - 1] * (1 << (n - (i - 1))) + band_start[i - 1];
-  }
+  band_start[1] = 1<<n;
 }
 
 static void init_shuffle_mask() {
@@ -609,99 +607,107 @@ static inline void remove_bit_cleanup(u8 *not_maximal, u8 *not_implicant,
   }
 }
 
-void time_not_impl(size_t n, size_t dash_pos, bool do_all) {
-  const size_t num_dashes = __builtin_popcount(dash_pos);
-  const size_t body_sz = 1 << (n - 1 - num_dashes);
-
-  size_t n_prime;
-  if (do_all) {
-    n_prime = n;
-  } else {
-    n_prime = num_dashes + 1;
+// This is the dash position in the block.
+void time_not_impl(size_t n, size_t dash_pos) {
+  if (dash_pos >= n) {
+    cout << "dash_pos < n" << endl;
+    return;
   }
+  const size_t body_sz = 1 << (n - 1);
 
-  for (size_t i = num_dashes; i < n_prime; i++) {
-    const size_t inner_bc = block_count(i, num_dashes);
-    const size_t bit_pow = i - num_dashes;
+  const int repetitions = 10;
 
-    for (size_t bi = 0; bi < inner_bc; bi++) {
-      const size_t dashed_bi = block_count(i, num_dashes + 1) + bi;
-
-      const auto time_start_base = std::chrono::high_resolution_clock::now();
-      merge_bit_base(num_dashes, bi, body_sz, dashed_bi, not_impl_opt, bit_pow);
-      const auto time_end_base = std::chrono::high_resolution_clock::now();
-
-      const auto time_start_opt = std::chrono::high_resolution_clock::now();
-      if (bit_pow <= 2 && body_sz > 4) {
-        merge_bit_low1(num_dashes, bi, body_sz, dashed_bi, not_impl_opt,
-                       bit_pow);
-      } else if (bit_pow >= 3 && bit_pow <= 6 && body_sz > 4) {
-        merge_bit_low3(num_dashes, bi, body_sz, dashed_bi, not_impl_opt,
-                       bit_pow);
-      } else if (bit_pow >= 8) {
-        merge_bit_high(num_dashes, bi, body_sz, dashed_bi, not_impl_opt,
-                       bit_pow);
-      } else {
-        merge_bit_base(num_dashes, bi, body_sz, dashed_bi, not_impl_opt,
-                       bit_pow);
-      }
-      const auto time_end_opt = std::chrono::high_resolution_clock::now();
-
-      cout << "======== Inner block [" << bi << "] ========" << endl;
-      cout << "Base: " << time_end_base - time_start_base << endl;
-      cout << "Opt: " << time_end_opt - time_start_opt << endl;
+  // Warm up CPU.
+  for(int i = 0; i < repetitions; i++) {
+    merge_bit_base(0, 0, body_sz, 0, not_impl_opt, dash_pos);
+  }
+  
+  const auto time_start_base = std::chrono::high_resolution_clock::now();
+  for(int i = 0; i < repetitions; i++) {
+    merge_bit_base(0, 0, body_sz, 0, not_impl_opt, dash_pos);
+  }
+  const auto time_end_base = std::chrono::high_resolution_clock::now();
+  
+  const char *optimization = "Base";
+  const auto time_start_opt = std::chrono::high_resolution_clock::now();
+  for(int i = 0; i < repetitions; i++) {
+    if (dash_pos <= 2 && body_sz > 4) {
+      optimization = "merge_bit_low1";
+      merge_bit_low1(0, 0, body_sz, 0, not_impl_opt,
+        dash_pos);
+    } else if (dash_pos >= 3 && dash_pos <= 6 && body_sz > 4) {
+      optimization = "merge_bit_low3";
+      merge_bit_low3(0, 0, body_sz, 0, not_impl_opt,
+        dash_pos);
+    } else if (dash_pos >= 8) {
+      optimization = "merge_bit_high";
+      merge_bit_high(0, 0, body_sz, 0, not_impl_opt,
+        dash_pos);
+    } else {
+      merge_bit_base(0, 0, body_sz, 0, not_impl_opt,
+        dash_pos);
     }
   }
+  const auto time_end_opt = std::chrono::high_resolution_clock::now();
+
+  cout << "======== Implicant Step [dash position " << dash_pos << "] ========" << endl;
+  cout << "Base: " << (time_end_base - time_start_base)/repetitions << endl;
+  cout << "Opt(" << optimization << "): " << (time_end_opt - time_start_opt)/repetitions << endl;
 }
 
 void time_not_max(size_t n, size_t dash_pos) {
-  const size_t num_dashes = __builtin_popcount(dash_pos);
-  const size_t body_sz = 1 << (n - num_dashes);
-  const size_t bi = block_idx(n, num_dashes);
+  const size_t body_sz = 1 << n;
 
-  size_t removed_di = next_dash(dash_pos, 0);
-  size_t removed_dash_pos = dash_pos ^ (1 << removed_di);
-  size_t sub_block = block_idx(n, removed_dash_pos);
+  if((dash_pos != 8 && dash_pos != 6 && dash_pos != 3) || n < dash_pos) {
+    cout << "dash_pos represents the optimization choice. Please choose between: 3 (u8), 6 (u64), & 8 (u256), dash_pos <= n" << endl;
+    return;
+  }
 
-  size_t body_size = 1 << (n - num_dashes);
-  size_t blocks = binom[n][num_dashes];
-  int bits = (n - num_dashes);
-  size_t band_size = body_size * blocks;
   size_t index = 0;
+  const int repetitions = 10;
+
+  // Warm up
+  for(int i = 0; i < repetitions; i++) {
+    size_t index = 0;
+    remove_bit_cleanup(not_max_opt, not_impl_opt, n, &index, body_sz, 0);
+  }
 
   const auto time_start_base = std::chrono::high_resolution_clock::now();
-  // remove_bit_base(num_dashes, bi, body_sz, sub_block, not_impl_base,
-  //                 not_max_base, bit_pow);
+  for(int i = 0; i < repetitions; i++) {
+    size_t index = 0;
+    remove_bit_cleanup(not_max_opt, not_impl_opt, n, &index, body_sz, 0);
+  }
   const auto time_end_base = std::chrono::high_resolution_clock::now();
-
+  
+  const char *optimization = "none";
   const auto time_start_opt = std::chrono::high_resolution_clock::now();
-  // Going through blocks
-  if (band_start[num_dashes] % 256 == 0 && bits >= 8) {
-    remove_bit_1(not_max_opt, not_impl_opt, bits, &index, band_size,
-                 num_dashes);
-  }
+  for(int i = 0; i < repetitions; i++) {
+    size_t index = 0;
+    // Going through blocks
+    if (band_start[0] % 256 == 0 && n >= 8 && dash_pos == 8) {
+      optimization = "u256";
+      remove_bit_1(not_max_opt, not_impl_opt, n, &index, body_sz, 0);
+    }
+    
+    if (band_start[0] % 64 == 0 && n >= 6, dash_pos == 6) {
+      optimization = "u64";
+      remove_bit_2(not_max_opt, not_impl_opt, n, &index, body_sz, 0);
+    }
+    
+    // Finer grained optimized.
+    if (band_start[0] % 8 == 0 && n >= 3, dash_pos == 3) {
+      optimization = "u8";
+      remove_bit_3(not_max_opt, not_impl_opt, n, &index, body_sz, 0);
+    }
 
-  if (band_start[num_dashes] % 64 == 0 && bits >= 6) {
-    remove_bit_2(not_max_opt, not_impl_opt, bits, &index, band_size,
-                 num_dashes);
+    // Clean up
+    remove_bit_cleanup(not_max_opt, not_impl_opt, n, &index, body_sz, 0);
   }
-
-  // Finer grained optimized.
-  if (band_start[num_dashes] % 8 == 0 && bits >= 3) {
-    remove_bit_3(not_max_opt, not_impl_opt, bits, &index, band_size,
-                 num_dashes);
-  }
-
-  // Clean up
-  remove_bit_cleanup(not_max_opt, not_impl_opt, bits, &index, band_size,
-                     num_dashes);
   const auto time_end_opt = std::chrono::high_resolution_clock::now();
 
-  cout << "======== Dash removed [" << removed_di << "] ========" << endl;
-  // cout << "Base: " << time_end_base - time_start_base << endl;
-  cout << "Opt [bands_in_block]: " << time_end_opt - time_start_opt << endl;
-
-  removed_di = next_dash(dash_pos, removed_di + 1);
+  cout << "======== Maximal Step ========" << endl;
+  cout << "Base: " << (time_end_base - time_start_base)/repetitions << endl;
+  cout << "Opt(" << optimization << "): " << (time_end_opt - time_start_opt)/repetitions << endl;
 }
 
 int main(int argc, char **argv) {
@@ -760,7 +766,7 @@ int main(int argc, char **argv) {
   const std::vector<bool> f = generate_random_input(n, seed, density);
 
   const size_t c = 1 << n;
-  const size_t num_bytes = (std::pow(3, n) + 8 - 1) / 8;
+  const size_t num_bytes = (std::pow(2, n) * 2) / 8;
 
   // Consider randomizing values in?
   not_impl_base = static_cast<u8 *>(calloc(num_bytes, sizeof(u8)));
@@ -784,9 +790,20 @@ int main(int argc, char **argv) {
   }
 
   if (type == "impl") {
-    time_not_impl(n, dash_pos, do_all);
+    if(do_all) {
+      for(size_t i = 0; i < n; i++) {
+        time_not_impl(n, i);
+      }
+    }
   } else {
-    time_not_max(n, dash_pos);
+    if(do_all) {
+      time_not_max(n, 3);
+      time_not_max(n, 6);
+      time_not_max(n, 8);
+    }
+    else {
+      time_not_max(n, dash_pos);
+    }
   }
 
   return 0;
