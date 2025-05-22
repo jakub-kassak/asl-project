@@ -13,7 +13,7 @@ plt.rcParams["font.family"] = "Ubuntu Mono"
 beta = 14.7368
 core = 0
 num_cores = psutil.cpu_count(logical=False)
-cores = [x for x in range(len(num_cores))]
+cores = [x for x in range(num_cores)]
 
 
 def bold(text: str) -> str:
