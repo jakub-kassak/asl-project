@@ -10,6 +10,7 @@
 
 #include <assert.h>
 #include "../header/solver_base.hpp"
+#include "../cost.h"
 
 using namespace std;
 
@@ -99,6 +100,7 @@ void QuineMcCluskey::run() {
                     size_t i_u = i_t + shift;
                     // printf("i%d: %lu %lu %lu ? %lu \n", i, b, c, i_u, S.size());
                     // assert(i_u < S.size());
+                    ALGO_OP(BITSET3_PER3);
                     S[i_u] |= S[i_s] & S[i_t];
                 }
             }
@@ -115,41 +117,50 @@ void QuineMcCluskey::run() {
             s = Sa & MASKS_TERNARY[0];
             t = (Sa >> 1) & MASKS_TERNARY[0];
             Sa |= (s & t) << 2;
-
+            ALGO_OP(BITSET3_PER3*2/3);
+            
             s = Sa & MASKS_TERNARY[1];
             t = (Sa >> 3) & MASKS_TERNARY[1];
             Sa |= (s & t) << 6;
-
+            ALGO_OP(BITSET3_PER3*2/3);
+            
             s = Sa & MASKS_TERNARY[2];
             t = (Sa >> 9) & MASKS_TERNARY[2];
             Sa |= (s & t) << 18;
-
+            ALGO_OP(BITSET3_PER3*2/3);
+            
             s = Sa & MASKS_TERNARY[3];
             t = (Sa >> 27) & MASKS_TERNARY[3];
             Sa |= (s & t) << 54;
-
+            
             s = Sa & MASKS_TERNARY[4];
             t = (Sa >> 81) & MASKS_TERNARY[4];
             Sa |= (s & t) << 162;
-        
+            ALGO_OP(BITSET3_PER3*2/3);
+            
             // all reduce
             // unrolled & optimized loop
             BITSET3 u;
-
+            
             u = ((Sa >> 2) & MASKS_TERNARY[0]);
             Sa &= ~(u | (u << 1));
+            ALGO_OP(BITSET3_PER3/3);
             
             u = ((Sa >> 6) & MASKS_TERNARY[1]);
             Sa &= ~(u | (u << 3));
+            ALGO_OP(BITSET3_PER3/3);
             
             u = ((Sa >> 18) & MASKS_TERNARY[2]);
             Sa &= ~(u | (u << 9));
+            ALGO_OP(BITSET3_PER3/3);
             
             u = ((Sa >> 54) & MASKS_TERNARY[3]);
             Sa &= ~(u | (u << 27));
+            ALGO_OP(BITSET3_PER3/3);
             
             u = ((Sa >> 162) & MASKS_TERNARY[4]);
             Sa &= ~(u | (u << 81));
+            ALGO_OP(BITSET3_PER3/3);
         }        
     }
     
@@ -166,7 +177,9 @@ void QuineMcCluskey::run() {
                     size_t i_u = i_t + shift;
                     auto tmp = ~S[i_u];
                     S[i_s] &= tmp;
+                    ALGO_OP(BITSET3_PER3);
                     S[i_t] &= tmp;
+                    ALGO_OP(BITSET3_PER3);
                 }
             }
         }

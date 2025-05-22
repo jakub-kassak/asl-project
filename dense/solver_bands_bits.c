@@ -32,7 +32,7 @@ static inline uint64_t min(uint64_t a, uint64_t b) { return (a < b) ? a : b; }
 
 // From Jakubs'`u32_lattice_bits` with slight modifications.
 static inline void set(uint8_t *arr, size_t i, bool val) {
-  ALGO_OP(7);
+  SUPPORT_OP(4);
   size_t id = i / 8;
   size_t offset = i % 8;
   arr[id] &= ~(1 << offset);
@@ -41,7 +41,7 @@ static inline void set(uint8_t *arr, size_t i, bool val) {
 
 // From Jakubs'`u32_lattice_bits` with slight modifications.
 static inline bool get(const uint8_t *arr, size_t i) {
-  ALGO_OP(4);
+  SUPPORT_OP(7);
   size_t id = i / 8;
   size_t offset = i % 8;
   return 1 & (arr[id] >> offset);
@@ -272,7 +272,7 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
         size_t bit_pow = removed_dash_index - i;
         size_t bit = 1l << bit_pow;
 
-        if (bit_pow <= 4) {
+        if (false && bit_pow <= 4) {
           reduce_bit1(dash_count, bi, body_size, sub_block, not_implicant, not_maximal,
                       bit_pow);
         } else {
@@ -292,7 +292,7 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
             MEMORY_ACCESS(one);
             MEMORY_ACCESS(zero);
             MEMORY_ACCESS(dashed);
-            ALGO_OP(1);
+            ALGO_OP(2);
             if (!get(not_implicant, dashed)) {
               set(not_maximal, zero, true);
               set(not_maximal, one, true);

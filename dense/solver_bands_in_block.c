@@ -44,7 +44,7 @@ const m256i_union_t ones = {.arr = {-1ULL, -1ULL, -1ULL, -1ULL}};
 
 // From Jakubs'`u32_lattice_bits` with slight modifications.
 static inline bool get(uint8_t *arr, size_t i) {
-  ALGO_OP(4);
+  SUPPORT_OP(4);
   size_t id = i / 8;
   size_t offset = i % 8;
   return 1 & (arr[id] >> offset);
@@ -52,7 +52,7 @@ static inline bool get(uint8_t *arr, size_t i) {
 
 // From Jakubs'`u32_lattice_bits` with slight modifications.
 static inline void set(uint8_t *arr, size_t i, bool val) {
-  ALGO_OP(7);
+  SUPPORT_OP(7);
   size_t id = i / 8;
   size_t offset = i % 8;
   arr[id] &= ~(1 << offset);
@@ -310,6 +310,7 @@ static inline void merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     u64 curr_id = band_start[dash_n + 1] + block * body_sz + internal; // 01-0-
     vec v13 = _mm256_lddqu_si256((vec *)addr(not_imp, curr_id));
     vec v14 = _mm256_andnot_si256(store_mask, v13);
+    ALGO_OP(256);
     vec v15 = _mm256_or_si256(v14, v12);
     _mm256_storeu_si256((vec *)addr(not_imp, curr_id), v15);
   }
@@ -333,6 +334,7 @@ static inline void merge_bit_high(u64 dash_n, u64 bi, u64 body_sz, u64 block,
       // Getting dashed term
       __m256i zero = _mm256_loadu_si256((__m256i *)(not_imp + zero_index / 8));
       __m256i one = _mm256_loadu_si256((__m256i *)(not_imp + one_index / 8));
+      ALGO_OP(256);
       __m256i dashed = _mm256_or_si256(zero, one);
 
       // Storing to not_implicant
@@ -357,6 +359,7 @@ static inline void merge_bit_base(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     size_t one =
         band_start[dash_n] + bi * body_sz * 2 + split_internal + bit; // 01[1]0-
 
+    ALGO_OP(1);
     set(not_imp, dashed, get(not_imp, one) || get(not_imp, zero));
   }
 }
@@ -405,17 +408,20 @@ static inline void remove_bit_u256(u8 *not_maximal, u8 *not_implicant, int bits,
       __m256i close_0 =
           _mm256_and_si256(_mm256_srli_epi64(impl, shift), masks[b]);
 
+      ALGO_OP(256);
       close_implicant =
           _mm256_or_si256(close_implicant, _mm256_or_si256(close_0, close_1));
     }
 
     // In 128 word flips.
     for (int b = 3; b < 7; b++) {
+      ALGO_OP(256);
       close_implicant = _mm256_or_si256(
           close_implicant, _mm256_shuffle_epi8(impl, shuffle_masks[b - 3]));
     }
 
     // Shuffle 128 bit word.
+    ALGO_OP(256);
     close_implicant = _mm256_or_si256(
         close_implicant, _mm256_permute2x128_si256(impl, impl, 0x01));
 
@@ -426,10 +432,13 @@ static inline void remove_bit_u256(u8 *not_maximal, u8 *not_implicant, int bits,
           _mm256_loadu_si256((__m256i *)&not_implicant[other_actual_index]);
       __m256i other_impl =
           _mm256_andnot_si256(other_not_impl, _mm256_set1_epi64x(-1));
+      
+      ALGO_OP(256);
       close_implicant = _mm256_or_si256(close_implicant, other_impl);
     }
 
     __m256i not_max = _mm256_loadu_si256((__m256i *)&not_maximal[actual_index]);
+    ALGO_OP(256);
     _mm256_storeu_si256((__m256i *)&not_maximal[actual_index],
                         _mm256_or_si256(not_max, close_implicant));
   }
@@ -454,16 +463,19 @@ static inline void remove_bit_u64(u8 *not_maximal, u8 *not_implicant, int bits,
     };
 
     for (int b = 0; b < 6; b++) {
+      ALGO_OP(64);
       close_implicant |= ((~not_imp) & masks[b]) << (1 << b);
       close_implicant |= ((~not_imp >> (1 << b)) & masks[b]);
     }
-
+    
     for (int b = 6; b < bits; b++) {
       size_t other_actual_index =
           (band_start[dashes] + (*index ^ (1 << b))) / 8;
+      ALGO_OP(64);
       close_implicant |= ~(*((uint64_t *)&not_implicant[other_actual_index]));
     }
-
+    
+    ALGO_OP(64);
     *((uint64_t *)&not_maximal[actual_index]) |= close_implicant;
   }
 }
@@ -484,6 +496,7 @@ static inline void remove_bit_u8(u8 *not_maximal, u8 *not_implicant, int bits,
     };
 
     for (int b = 0; b < 3; b++) {
+      ALGO_OP(8);
       close_implicant |= ((~not_imp) & masks[b]) << (1 << b);
       close_implicant |= ((~not_imp >> (1 << b)) & masks[b]);
     }
@@ -491,9 +504,11 @@ static inline void remove_bit_u8(u8 *not_maximal, u8 *not_implicant, int bits,
     for (int b = 3; b < bits; b++) {
       size_t other_actual_index =
           (band_start[dashes] + (*index ^ (1 << b))) / 8;
+      ALGO_OP(8);
       close_implicant |= ~not_implicant[other_actual_index];
     }
 
+    ALGO_OP(8);
     not_maximal[actual_index] |= close_implicant;
   }
 }
@@ -504,12 +519,14 @@ static inline void remove_bit_base(u8 *not_maximal, u8 *not_implicant,
   for (; *index < band_size; *index += 1) {
     bool close_implicant = false;
     for (int b = 0; b < bits; b++) {
+      ALGO_OP(1);
       if (!get(not_implicant, band_start[dashes] + (*index ^ (1 << b)))) {
         close_implicant = true;
       }
     }
-
+    
     if (close_implicant) {
+      ALGO_OP(1);
       set(not_maximal, band_start[dashes] + *index, true);
     }
   }
