@@ -242,8 +242,8 @@ def plot_performance(
 
 
 def plot_roofline(
-    all_performances: dict[str, list[float]],
     all_ops: dict[str, list[int]],
+    all_performances: dict[str, list[float]],
     impls: list[str],
     max_n: int,
 ):
@@ -379,6 +379,7 @@ def save_plot(plot_type, name):
     )
     plt.show()
     plt.close()
+    print(f"Generated {plot_type} plot (plot_{name}_{plot_type}.png)")
 
 
 if __name__ == "__main__":
@@ -443,6 +444,8 @@ if __name__ == "__main__":
     if performances:
         plot_performance(performances, impls, max_n)
         save_plot("performance", name)
-    if performances and ops:
-        plot_roofline(performances, ops, impls, max_n)
+    if ops and performances:
+        plot_roofline(ops, performances, impls, max_n)
         save_plot("roofline", name)
+
+    print("Exiting script...")
