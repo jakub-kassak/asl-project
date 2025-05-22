@@ -90,7 +90,7 @@ static inline void block_apply_maximality(__m256i *const block) {
     for (size_t k = 0; k < 2; k++) {
       cur_data = vec_shift_right(cur_data, shift_bits);
       data = _mm256_andnot_si256(cur_data, data);
-      ALGO_OP(243);
+      ALGO_OP(81);
     }
   }
 
@@ -103,7 +103,7 @@ static inline void block_apply_maximality(__m256i *const block) {
       cur_data = vec_shift_right_lane(cur_data);
       cur_data = vec_shift_right(cur_data, shift_bits);
       data = _mm256_andnot_si256(cur_data, data);
-      ALGO_OP(243);
+      ALGO_OP(81);
     }
   }
 
@@ -116,6 +116,7 @@ static inline void apply_single_maximality(__m256i *const base, const size_t str
   const __m256i data_dash = _mm256_load_si256(base + stride * 2);
 
   _mm256_store_si256(base + stride * 0, _mm256_andnot_si256(data_dash, data_zero));
+  ALGO_OP(243);
   _mm256_store_si256(base + stride * 1, _mm256_andnot_si256(data_dash, data_one));
   ALGO_OP(243);
 }
@@ -170,6 +171,7 @@ void solve(const size_t n, uint64_t *const raw_data, const bool verbose) {
       for (long j = 0; j < 4; j++) {
         implicant_data0[j] = implicant_data0[j] & implicant_data1[j];
       }
+      ALGO_OP(243);
       for (long j = 4 - 1; j >= 0; j--) {
         implicant_data0[j] = implicant_data0[j - shift_words];
       }
@@ -180,6 +182,7 @@ void solve(const size_t n, uint64_t *const raw_data, const bool verbose) {
       for (long j = 0; j < 4; j++) {
         implicant_data0[j] |= block[j];
       }
+      ALGO_OP(243);
       memcpy(&data[up3], implicant_data0, 4 * sizeof(uint64_t));
     }
   }
