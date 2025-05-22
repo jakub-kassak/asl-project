@@ -59,6 +59,22 @@ alignas(32) static const uint64_t masks[5][4] = {
     0b0000000000000111111111111111111111111111111111111111111111111111ULL }
 };
 
+static inline __m256i vec_shift_left(const __m256i x, size_t n) {
+  const __m256i local = _mm256_slli_epi64(x, n);
+  const __m256i neighbor = _mm256_srli_epi64(x, 64 - n);
+
+  const __m256i neighbor_permuted = _mm256_permute4x64_epi64(neighbor, _MM_SHUFFLE(2, 1, 0, 3));
+  const __m256i neighbor_masked = _mm256_and_si256(neighbor_permuted, _mm256_set_epi64x(-1LL, -1LL, -1LL, 0LL));
+
+  return _mm256_or_si256(local, neighbor_masked);
+}
+
+static inline __m256i vec_shift_left_lane(const __m256i x) {
+  const __m256i permuted = _mm256_permute4x64_epi64(x, _MM_SHUFFLE(2, 1, 0, 3));
+
+  return _mm256_and_si256(permuted, _mm256_set_epi64x(-1LL, -1LL, -1LL, 0LL));
+}
+
 static inline __m256i vec_shift_right(const __m256i x, size_t n) {
   const __m256i lo = _mm256_srli_epi64(x, n);
   const __m256i hi = _mm256_slli_epi64(x, 64 - n);
@@ -148,43 +164,24 @@ void solve(const size_t n, uint64_t *const raw_data, const bool verbose) {
 
   for (size_t up = 0; up < (1 << (n - trits_in_block)); up++) {
     const size_t up3 = idx(n - trits_in_block, up, 0);
-    for (size_t i = 0; i < trits_in_block; i++) {
-      uint64_t raw_implicant_data0[1 + 4];
-      uint64_t raw_implicant_data1[1 + 4];
-      raw_implicant_data0[0] = 0;
-      raw_implicant_data1[0] = 0;
-      uint64_t *implicant_data0 = &raw_implicant_data0[1];
-      uint64_t *implicant_data1 = &raw_implicant_data1[1];
-      uint64_t block[4];
-      memcpy(block, &data[up3], 4 * sizeof(uint64_t));
-      memcpy(implicant_data0, block, 4 * sizeof(uint64_t));
-      memcpy(implicant_data1, block, 4 * sizeof(uint64_t));
-      const size_t shift = pow3[i];
-      const size_t shift_words = shift / 64;
-      const size_t shift_bits = shift % 64;
-      for (long j = 4 - 1; j >= 0; j--) {
-        implicant_data1[j] = implicant_data1[j - shift_words];
-      }
-      for (long j = 4 - 1; j >= 0; j--) {
-        implicant_data1[j] = (implicant_data1[j] << shift_bits) | (implicant_data1[j - 1] >> (64 - shift_bits));
-      }
-      for (long j = 0; j < 4; j++) {
-        implicant_data0[j] = implicant_data0[j] & implicant_data1[j];
-      }
-      ALGO_OP(243);
-      for (long j = 4 - 1; j >= 0; j--) {
-        implicant_data0[j] = implicant_data0[j - shift_words];
-      }
-      for (long j = 4 - 1; j >= 0; j--) {
-        implicant_data0[j] = (implicant_data0[j] << shift_bits) | (implicant_data0[j - 1] >> (64 - shift_bits));
-      }
+    __m256i block = _mm256_load_si256(&data[up3]);
 
-      for (long j = 0; j < 4; j++) {
-        implicant_data0[j] |= block[j];
-      }
-      ALGO_OP(243);
-      memcpy(&data[up3], implicant_data0, 4 * sizeof(uint64_t));
+    const size_t bit_shifts[5] = { 1, 3, 9, 27, 81 % 64 };
+
+    #pragma GCC unroll 4
+    for (size_t i = 0; i < 4; i++)
+    {
+      __m256i zero_contrib = vec_shift_left(block, bit_shifts[i]);
+      __m256i one_contrib = vec_shift_left(zero_contrib, bit_shifts[i]);
+      block = _mm256_or_si256(block, _mm256_and_si256(zero_contrib, one_contrib));
     }
+
+    {
+      __m256i zero_contrib = vec_shift_left_lane(vec_shift_left(block, bit_shifts[4]));
+      __m256i one_contrib = vec_shift_left_lane(vec_shift_left(zero_contrib, bit_shifts[4]));
+      block = _mm256_or_si256(block, _mm256_and_si256(zero_contrib, one_contrib));
+    }
+    _mm256_store_si256(&data[up3], block);
   }
 
   uint64_t mid_implicant = start_tsc();
