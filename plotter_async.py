@@ -68,7 +68,7 @@ def get_ops(
                 get_data_async, "cost", impl, max_n, seed, density, core
             )
             futures.append(future)
-            core += 2  # offset of physical cores
+            core += 1  # offset of physical cores
 
         results = [future.result() for future in futures]
         ops = {k: v for d in results for k, v in d.items()}
@@ -87,7 +87,7 @@ def get_timings(
                 get_data_async, "timing", impl, max_n, seed, density, core
             )
             futures.append(future)
-            core += 2  # offset of physical cores
+            core += 1  # offset of physical cores
 
         results = [future.result() for future in futures]
         timings = {k: v for d in results for k, v in d.items()}
@@ -192,7 +192,7 @@ def plot_performance(
 
     # Set ticks & horizontal lines
     inputs = [x for x in range(2, max_n + 1)]
-    y_ticks = [0.5 * x for x in range(0, 9)]
+    y_ticks = [2 * x for x in range(0, 16)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
     ax.tick_params(axis="x", labelsize=6)
@@ -207,6 +207,16 @@ def plot_performance(
     ax.annotate(
         "Theoretical Upper Bound (4 Ops/Cycles)",
         xy=(inputs[0], pi - 0.05),
+        ha="left",
+        va="top",
+        color="#666",
+        size=6,
+    )
+    pi_vec = 32
+    ax.axhline(y=pi_vec, color="#666", linestyle="--", linewidth=0.75)
+    ax.annotate(
+        "Theoretical Upper Bound Vectorization (?? Ops/Cycles)",
+        xy=(inputs[0], pi_vec - 0.05),
         ha="left",
         va="top",
         color="#666",
@@ -267,7 +277,7 @@ def plot_roofline(
 
     # Set ticks & grids
     x_ticks = [2**x for x in range(-12, 5)]
-    y_ticks = [2**x for x in range(-14, 5)]
+    y_ticks = [2**x for x in range(-14, 6)]
 
     ax.xaxis.set_ticks(x_ticks)
     ax.yaxis.set_ticks(y_ticks)
@@ -287,6 +297,17 @@ def plot_roofline(
     ax.annotate(
         xy=(x_ticks[0], 4 + 0.2),
         text=r"$\pi$: 4 ops/cycle",
+        size=6,
+        ha="left",
+        va="bottom",
+        c="#666",
+    )
+
+    # vector perf bound
+    ax.axhline(y=32, lw=0.75, c="#666", ls="--")
+    ax.annotate(
+        xy=(x_ticks[0], 4 + 0.2),
+        text=r"$\pi_{vec}$: ?? ops/cycle",
         size=6,
         ha="left",
         va="bottom",
@@ -412,6 +433,7 @@ if __name__ == "__main__":
     runtimes = {}
     cycles = {}
     performances = {}
+    roofline = False
 
     os.makedirs("out", exist_ok=True)
     match plot_type:
@@ -421,6 +443,7 @@ if __name__ == "__main__":
             runtimes = get_runtimes(timings)
             cycles = get_cycles(timings)
             performances = get_performances(ops, timings)
+            roofline = True
         case "runtime":
             timings = get_timings(impls, max_n, seed, density)
             runtimes = get_runtimes(timings)
@@ -432,6 +455,7 @@ if __name__ == "__main__":
             ops = get_ops(impls, max_n, seed, density)
             timings = get_timings(impls, max_n, seed, density)
             performances = get_performances(ops, timings)
+            roofline = True
         case _:
             print(
                 "Plot type must be either 'all', 'runtime', 'performance', or 'roofline'"
@@ -444,7 +468,7 @@ if __name__ == "__main__":
     if performances:
         plot_performance(performances, impls, max_n)
         save_plot("performance", name)
-    if ops and performances:
+    if roofline:
         plot_roofline(ops, performances, impls, max_n)
         save_plot("roofline", name)
 
