@@ -151,6 +151,50 @@ static void rec_apply_maximality(__m256i *const data, const size_t span_exp) {
   }
 }
 
+static inline void block_compute_implicants(__m256i *const block) {
+  __m256i data = _mm256_load_si256(block);
+
+  const size_t bit_shifts[5] = { 1, 3, 9, 27, 81 % 64 };
+
+  #pragma GCC unroll 4
+  for (size_t i = 0; i < 4; i++)
+  {
+    __m256i zero_contrib = vec_shift_left(data, bit_shifts[i]);
+    __m256i one_contrib = vec_shift_left(zero_contrib, bit_shifts[i]);
+    data = _mm256_or_si256(data, _mm256_and_si256(zero_contrib, one_contrib));
+  }
+
+  {
+    __m256i zero_contrib = vec_shift_left_lane(vec_shift_left(data, bit_shifts[4]));
+    __m256i one_contrib = vec_shift_left_lane(vec_shift_left(zero_contrib, bit_shifts[4]));
+    data = _mm256_or_si256(data, _mm256_and_si256(zero_contrib, one_contrib));
+  }
+  _mm256_store_si256(block, data);
+}
+
+static inline void compute_single_implicants(__m256i *const base, const size_t stride) {
+  _mm256_store_si256(
+      base + stride * 2,
+      _mm256_and_si256(
+        _mm256_load_si256(base + stride * 0),
+        _mm256_load_si256(base + stride * 1)
+      )
+  );
+}
+
+static void rec_compute_implicants(__m256i *const data, const size_t span_exp) {
+  if (span_exp == 0) {
+    block_compute_implicants(data);
+  } else {
+    rec_compute_implicants(data + pow3[span_exp - 1] * 0, span_exp - 1);
+    rec_compute_implicants(data + pow3[span_exp - 1] * 1, span_exp - 1);
+
+    for (size_t i = 0; i < pow3[span_exp - 1]; i++) {
+      compute_single_implicants(data + i, pow3[span_exp - 1]);
+    }
+  }
+}
+
 void solve(const size_t n, uint64_t *const raw_data, const bool verbose) {
   __m256i *const data = __builtin_assume_aligned(raw_data, 4 * sizeof(uint64_t));
 
@@ -162,46 +206,8 @@ void solve(const size_t n, uint64_t *const raw_data, const bool verbose) {
 
   uint64_t start = start_tsc();
 
-  for (size_t up = 0; up < (1 << (n - trits_in_block)); up++) {
-    const size_t up3 = idx(n - trits_in_block, up, 0);
-    __m256i block = _mm256_load_si256(&data[up3]);
+  rec_compute_implicants(data, n - trits_in_block);
 
-    const size_t bit_shifts[5] = { 1, 3, 9, 27, 81 % 64 };
-
-    #pragma GCC unroll 4
-    for (size_t i = 0; i < 4; i++)
-    {
-      __m256i zero_contrib = vec_shift_left(block, bit_shifts[i]);
-      __m256i one_contrib = vec_shift_left(zero_contrib, bit_shifts[i]);
-      block = _mm256_or_si256(block, _mm256_and_si256(zero_contrib, one_contrib));
-    }
-
-    {
-      __m256i zero_contrib = vec_shift_left_lane(vec_shift_left(block, bit_shifts[4]));
-      __m256i one_contrib = vec_shift_left_lane(vec_shift_left(zero_contrib, bit_shifts[4]));
-      block = _mm256_or_si256(block, _mm256_and_si256(zero_contrib, one_contrib));
-    }
-    _mm256_store_si256(&data[up3], block);
-  }
-
-  uint64_t mid_implicant = start_tsc();
-
-  for (size_t i = 0; i < n - trits_in_block; i++) {
-    for (size_t up = 0; up < (1 << (n - trits_in_block - 1 - i)); up++) {
-      const size_t up3 = idx(n - trits_in_block, up << (i + 1), 0);
-      for (size_t down = 0; down < pow3[i]; down++) {
-        __m256i *loc_zero = &data[up3 + 0 * pow3[i] + down];
-        __m256i *loc_one = &data[up3 + 1 * pow3[i] + down];
-        __m256i *loc_dash = &data[up3 + 2 * pow3[i] + down];
-
-        __m256i data_zero = _mm256_load_si256(loc_zero);
-        __m256i data_one = _mm256_load_si256(loc_one);
-
-        _mm256_store_si256(loc_dash, _mm256_and_si256(data_zero, data_one));
-        ALGO_OP(243);
-      }
-    }
-  }
   MEMORY_DONE("not_implicant");
 
   uint64_t mid = start_tsc();
@@ -214,8 +220,6 @@ void solve(const size_t n, uint64_t *const raw_data, const bool verbose) {
 
   if (verbose) {
     printf("%20s: %lu\n", "implicant", mid - start);
-    printf("%20s: %lu\n", "implicant low", mid_implicant - start);
-    printf("%20s: %lu\n", "implicant high", mid - mid_implicant);
     printf("%20s: %lu\n", "not_maximal", end - mid);
   }
 }
