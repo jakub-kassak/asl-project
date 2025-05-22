@@ -129,7 +129,7 @@ uint64_t inv_block_idx(int n, int k, size_t index) {
 // 0--00-0, 0b10  => 0b10
 // 0--00-0, 0b100 => 0b1000
 int next_dash(uint64_t dashes, int index) {
-  while (index < 32 && !(dashes & (1 << index)))
+  while (index < 32 && !(dashes & (1UL << index)))
     index += 1;
   return index;
 }

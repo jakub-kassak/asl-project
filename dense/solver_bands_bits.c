@@ -1,6 +1,3 @@
-// build directive: DO NOT COMPILE
-// This solver has UB. Check by running after compilation with -fsanitize=undefined.
-
 #include "../cost.h"
 #include "../header/solver_bands_bits.h"
 #include "../memory.h"
@@ -131,7 +128,7 @@ uint64_t inv_block_idx(int n, int k, size_t index) {
 // 0--00-0, 0b10  => 0b10
 // 0--00-0, 0b100 => 0b1000
 int next_dash(uint64_t dashes, int index) {
-  while (index < 32 && !(dashes & (1 << index)))
+  while (index < 32 && !(dashes & (1UL << index)))
     index += 1;
   return index;
 }
@@ -223,7 +220,7 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
         size_t bit = 1 << bit_pow;
         size_t block = block_count(new_dash_idx, dash_count + 1) + bi;
         size_t body_size = 1 << (n - 1 - dash_count);
-        if (bit_pow <= 4) {
+        if (false && bit_pow <= 4) {
           merge_bit1(dash_count, bi, body_size, block, not_implicant, bit_pow);
           continue;
         }

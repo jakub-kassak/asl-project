@@ -1,6 +1,5 @@
 // build directive: DO NOT COMPILE
 // This solver has UB. Check by running after compilation with -fsanitize=undefined.
-
 #include <immintrin.h>
 
 #include "../cost.h"
@@ -133,7 +132,7 @@ uint64_t inv_block_idx(int n, int k, size_t index) {
   }
 }
 
-bool is_dash(uint64_t dashes, int index) { return (dashes & (1 << index)); }
+bool is_dash(uint64_t dashes, int index) { return (dashes & (1UL << index)); }
 
 // Returns the index of the next smallest dash from the given index:
 // (0--00-0, 0b10)  => 0b10

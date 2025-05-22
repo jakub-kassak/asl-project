@@ -115,7 +115,7 @@ uint64_t inv_block_idx(int n, int k, size_t index) {
   }
 }
 
-int is_dash(uint64_t dashes, int index) { return (dashes & (1 << index)); }
+int is_dash(uint64_t dashes, int index) { return (dashes & (1UL << index)); }
 
 // Returns the index of the next smallest dash from the given index:
 // (0--00-0, 0b10)  => 0b10

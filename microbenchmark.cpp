@@ -133,7 +133,7 @@ size_t inv_block_idx(int n, int k, size_t index) {
   }
 }
 
-bool is_dash(u64 dashes, size_t index) { return (dashes & (1 << index)); }
+bool is_dash(u64 dashes, size_t index) { return (dashes & (1UL << index)); }
 
 size_t next_dash(u64 dashes, size_t index) {
   while (index < 32 && !is_dash(dashes, index)) index += 1;
