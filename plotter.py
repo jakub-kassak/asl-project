@@ -201,7 +201,7 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[str], max_n: in
     colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta", "darkslategrey"]
     lines = []
     for impl in impls:
-        runtimes = [10e-9 * x for x in all_runtimes[impl]]
+        runtimes = [1e-9 * x for x in all_runtimes[impl]]
         (line,) = ax.plot(
             inputs,
             runtimes,
