@@ -26,7 +26,8 @@ def get_op(impl: str, n: int, seed: int, density: float) -> int:
     if err:
         print(f"Error while calling 'cost_{impl}'")
         exit(1)
-    num_ops = int(stdout.decode("utf-8").split("\n")[:-1][0])
+    num_ops_line, _ = stdout.decode("utf-8").split("\n")[:-1]
+    num_ops = int(num_ops_line.split()[0])
 
     return num_ops
 
@@ -43,9 +44,11 @@ def get_timing(impl: str, n: int, seed: int, density: float) -> tuple[int, int]:
     if err:
         print(f"Error while calling 'timing_{impl}'")
         exit(1)
-    cycles, seconds = stdout.decode("utf-8").split("\n")[:-1]
+    num_cycles_line, ns_line = stdout.decode("utf-8").split("\n")[:-1]
+    num_cycles = int(num_cycles_line.split()[0])
+    ns = int(ns_line.split()[0])
 
-    return (int(cycles), int(seconds))
+    return num_cycles, ns
 
 
 def get_perf(impl: str, n: int, seed: int, density: float) -> float:

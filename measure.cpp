@@ -81,8 +81,8 @@ int main(int argc, char **argv) {
       cout << "Algo Operations: " << global_operations.algo << endl;
       cout << "Support Operations: " << global_operations.support << endl;
     } else {
-      cout << global_operations.algo << endl;
-      cout << global_operations.support << endl;
+      cout << global_operations.algo << " ops" << endl;
+      cout << global_operations.support << " ops" << endl;
     }
   } else if (MEMORY_ACTIVE) {
     cout << "Memory Tracking done." << endl;
@@ -105,11 +105,11 @@ int main(int argc, char **argv) {
         cout << timings[i].name << ": " << delta << "\t(log: "<< std::log(delta) << ",\tsince start:" << since_start << ")" <<endl;
       }
     } else {
-      cout << run_instance.cycles_taken << endl;
+      cout << run_instance.cycles_taken << " cycles " << endl;
       cout << std::chrono::duration_cast<std::chrono::nanoseconds>(
                   run_instance.time_taken)
                   .count()
-           << endl;
+           << " ns" << endl;
     }
   }
 }
