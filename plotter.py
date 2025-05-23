@@ -9,11 +9,17 @@ from concurrent.futures import ProcessPoolExecutor
 from secrets import randbelow
 from subprocess import Popen, PIPE
 
-plt.rcParams["font.family"] = "Ubuntu Mono"
+# Defining global variables
 beta = 14.7368
+pi = 4
+pi_vec = 256 * 3
 core = 0
-num_cores = psutil.cpu_count(logical=False)
+if temp := psutil.cpu_count(logical=False):
+    num_cores = temp
+else:
+    num_cores = 1
 cores = [x for x in range(num_cores)]
+colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
 
 
 def bold(text: str) -> str:
@@ -34,7 +40,10 @@ def get_data(
     global core
     curr_core = core
     if run_async:
-        core = (core + 1) % num_cores
+        if curr_core > num_cores:
+            print("Error: Not enough cores to run asynchronously")
+            exit(1)
+        core += 1
 
     res = []
     for n in range(5, max_n + 1):
@@ -58,26 +67,35 @@ def get_data(
             str(n),
         ]
 
-        p = Popen(
-            async_args if run_async else args,
-            stdout=PIPE,
-            stderr=PIPE,
-        )
-        stdout, err = p.communicate()
-        if err:
-            print(f"Error while calling {bold(f"{binary_type}_{impl}")}: {err}")
-            exit(1)
-        p.terminate()
+        a_arr = []
+        b_arr = []
+        for _ in range(3):
+            p = Popen(
+                async_args if run_async else args,
+                stdout=PIPE,
+                stderr=PIPE,
+            )
+            stdout, err = p.communicate()
+            if err:
+                print(f"Error while calling {bold(f"{binary_type}_{impl}")}: {err}")
+                exit(1)
+            p.terminate()
+
+            a, b = stdout.decode("utf-8").split("\n")[:-1]
+            a_int = int(a.split()[0])
+            b_int = int(b.split()[0])
+            a_arr.append(a_int)
+            b_arr.append(b_int)
+        a_arr.sort()
+        b_arr.sort()
+        mid = len(a_arr) // 2
+        a_med = a_arr[mid]
+        b_med = b_arr[mid]
 
         if binary_type == "cost":
-            num_ops_line, _ = stdout.decode("utf-8").split("\n")[:-1]
-            num_ops = int(num_ops_line.split()[0])
-            res.append(num_ops)
+            res.append(a_med)
         else:  # binary_type == "timing"
-            num_cycles_line, ns_line = stdout.decode("utf-8").split("\n")[:-1]
-            num_cycles = int(num_cycles_line.split()[0])
-            ns = int(ns_line.split()[0])
-            res.append((num_cycles, ns))
+            res.append((a_med, b_med))
 
     return {impl: res}
 
@@ -109,7 +127,7 @@ def get_ops_async(
 
 def get_timings(
     impls: list[str], max_n: int, seed: int, density: float
-) -> dict[str, list[int]]:
+) -> dict[str, list[tuple[int, int]]]:
     timings = {}
     for impl in impls:
         timings |= get_data("timing", impl, max_n, seed, density)
@@ -188,7 +206,7 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[str], max_n: in
         ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=0.5)
 
     # Plot each implementation
-    i = 0  # Consider hardcoding colormaps (since you already know then names)
+    i = 0
     colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta", "darkslategrey"]
     lines = []
     for impl in impls:
@@ -203,27 +221,16 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[str], max_n: in
             label=impl,
         )
         lines.append(line)
-        # ax.annotate(
-        #     impl,
-        #     xy=(inputs[-1], runtimes[-1]),
-        #     xytext=(
-        #         inputs[-1],
-        #         runtimes[-1] + runtimes[-1] * 1.25,
-        #     ),
-        #     va="top",
-        #     ha="right",
-        #     color=colors[i % len(colors)],
-        #     size=6,
-        # )
-        ax.legend(
-            handles=lines,
-            loc="upper center",
-            facecolor="none",
-            edgecolor="none",
-            ncol=len(impls),
-            fontsize=6,
-        )
         i += 1
+
+    ax.legend(
+        handles=lines,
+        loc="upper center",
+        facecolor="none",
+        edgecolor="none",
+        ncol=len(impls),
+        fontsize=6,
+    )
 
 
 def plot_performance(
@@ -245,8 +252,7 @@ def plot_performance(
 
     # Set ticks & horizontal lines
     inputs = [x for x in range(5, max_n + 1)]
-    y_ticks = [2**x for x in range(-10, 11)]
-    # y_ticks = [2 * x for x in range(0, 17)]
+    y_ticks = [2**x for x in range(-4, 11)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
     ax.tick_params(axis="x", labelsize=6)
@@ -255,30 +261,34 @@ def plot_performance(
     for y_tick in y_ticks:
         ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=0.5)
 
-    # Plot theoretical upper bound
-    pi = 4
+    # ========================= BOUNDS ========================= #
+
+    # Plot scalar theoretical upper bound
     ax.axhline(y=pi, color="#666", linestyle="--", linewidth=0.75)
     ax.annotate(
-        f"Theoretical Upper Bound ({pi} Ops/Cycles)",
-        xy=(inputs[0], pi - 0.05),
-        ha="left",
-        va="top",
-        color="#666",
-        size=6,
-    )
-    pi_vec = 3 * 256
-    ax.axhline(y=pi_vec, color="#666", linestyle="--", linewidth=0.75)
-    ax.annotate(
-        f"Vectorized Theoretical Upper Bound ({pi_vec} Ops/Cycles)",
-        xy=(inputs[0], pi_vec - 0.05),
+        text=r"$\pi$" + f": {pi} ops/cycle",
+        xy=(inputs[0], pi * 0.95),
         ha="left",
         va="top",
         color="#666",
         size=6,
     )
 
+    # Plot vector theoretical upper bound
+    ax.axhline(y=pi_vec, color="#666", linestyle="--", linewidth=0.75)
+    ax.annotate(
+        text=r"$\pi_{vec}$" + f": {pi_vec} ops/cycle",
+        xy=(inputs[0], pi_vec * 0.95),
+        ha="left",
+        va="top",
+        color="#666",
+        size=6,
+    )
+
+    # ========================= PLOT ========================= #
+
     # Plot each implementation
-    i = 0  # Consider hardcoding colormaps (since you already know then names)
+    i = 0
     colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
     lines = []
     for impl in impls:
@@ -293,19 +303,8 @@ def plot_performance(
             label=impl,
         )
         lines.append(line)
-        # ax.annotate(
-        #     impl,
-        #     xy=(inputs[-1], performances[-1]),
-        #     xytext=(
-        #         inputs[-1],
-        #         performances[-1] + (0.175 if impl != "u64_lattice" else -0.075),
-        #     ),
-        #     va="top",
-        #     ha="right",
-        #     color=colors[i % len(colors)],
-        #     size=6,
-        # )
         i += 1
+
     ax.legend(
         handles=lines,
         loc="upper center",
@@ -341,8 +340,8 @@ def plot_roofline(
     ax.set_yscale("log", base=2)
 
     # Set ticks & grids
-    x_ticks = [2**x for x in range(-2, 8)]
-    y_ticks = [2**x for x in range(-11, 12)]
+    x_ticks = [2**x for x in range(0, 12)]
+    y_ticks = [2**x for x in range(-4, 12)]
 
     ax.xaxis.set_ticks(x_ticks)
     ax.yaxis.set_ticks(y_ticks)
@@ -357,23 +356,21 @@ def plot_roofline(
 
     # ========================= BOUNDS ========================= #
 
-    # scalar perf bound
-    pi = 4
+    # Scalar perf bound
     ax.axhline(y=pi, lw=0.75, c="#666", ls="--")
     ax.annotate(
-        xy=(x_ticks[0], pi + 0.2),
+        xy=(x_ticks[0], pi - 0.2),
         text=r"$\pi$" + f": {pi} ops/cycle",
         size=6,
         ha="left",
-        va="bottom",
+        va="top",
         c="#666",
     )
 
-    # vector perf bound
-    pi_vec = 3 * 256
+    # Vector perf bound
     ax.axhline(y=pi_vec, lw=0.75, c="#666", ls="--")
     ax.annotate(
-        xy=(x_ticks[0], pi_vec + 0.2),
+        xy=(x_ticks[0], pi_vec + 60),
         text=r"$\pi_{vec}$" + f": {pi_vec} ops/cycle",
         size=6,
         ha="left",
@@ -381,7 +378,7 @@ def plot_roofline(
         c="#666",
     )
 
-    # membw bound
+    # Membw bound
     p0 = (0, 0)
     p1 = (1, beta)
     angle_data = np.degrees(np.arctan2(p1[1] - p0[0], p1[0] - p0[0]))
@@ -389,7 +386,7 @@ def plot_roofline(
         np.array((angle_data,)),
         np.array([x_ticks[0], x_ticks[0] * beta]).reshape((1, 2)),
     )[0]
-    ax.axline(xy1=p0, xy2=p1, lw=0.75, c="#666", ls="--")
+    ax.plot([0, y_ticks[-1] / beta], [0, y_ticks[-1]], lw=0.75, c="#666", ls="--")
     ax.annotate(
         xy=(x_ticks[0], x_ticks[0] * beta),
         xytext=(x_ticks[0], 1),
@@ -405,14 +402,23 @@ def plot_roofline(
 
     # ========================= PLOT ========================= #
 
-    colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
     i = 0
     inputs = [n for n in range(5, max_n + 1)]
     lines = []
     for impl in impls:
         performances = all_performances[impl]
         ops = all_ops[impl]
-        intensities = [ops[i] / (3 ** (inputs[i]) * 4) for i in range(len(inputs))]
+        intensities = [
+            (
+                ops[i]
+                / (
+                    3 * 3 ** inputs[i] / 8
+                    if impl == "bands_in_block"
+                    else 4 * 3 ** (inputs[i] - 5)
+                )
+            )
+            for i in range(len(inputs))
+        ]
         (line,) = ax.plot(
             intensities,
             performances,
@@ -424,39 +430,25 @@ def plot_roofline(
         )
         lines.append(line)
 
-        # ax.annotate(
-        #     xy=(
-        #         (
-        #             intensities[-1],
-        #             performances[-1] - performances[-1] * 0.3,
-        #         )
-        #         if impl != "u64_lattice"
-        #         else (
-        #             (
-        #                 intensities[0],
-        #                 performances[0] - performances[0] * 0.3,
-        #             )
-        #         )
-        #     ),
-        #     text=impl,
-        #     size=7,
-        #     ha=("right" if impl != "u64_lattice" else "left"),
-        #     va="top",
-        #     c=colors[i % len(colors)],
-        # )
-        # for j in range(len(inputs)):
-        for j in [0, len(inputs) - 1]:
-            ax.annotate(
-                xy=(intensities[j], performances[j]),
-                xytext=(intensities[j], performances[j] - performances[j] * 0.1),
-                # arrowprops=dict(arrowstyle="->"),
-                text=f"{inputs[j]}",
-                # text=f"n={inputs[j]}",
-                size=6,
-                va="top",
-                ha="center",
-                c=colors[i % len(colors)],
-            )
+        # Annotate first & last input size (n)
+        ax.annotate(
+            xy=(intensities[0], performances[0]),
+            xytext=(intensities[0], performances[0] * 0.9),
+            text=f"{inputs[0]}",
+            size=6,
+            va="top",
+            ha="center",
+            c=colors[i % len(colors)],
+        )
+        ax.annotate(
+            xy=(intensities[-1], performances[-1]),
+            xytext=(intensities[-1], performances[-1] * 1.1),
+            text=f"{inputs[-1]}",
+            size=6,
+            va="bottom",
+            ha="center",
+            c=colors[i % len(colors)],
+        )
 
         i += 1
 
@@ -517,43 +509,53 @@ if __name__ == "__main__":
     runtimes = {}
     cycles = {}
     performances = {}
-    roofline = False
+    gen_runtime = False
+    gen_performance = False
+    gen_roofline = False
 
     os.makedirs("out", exist_ok=True)
     match plot_type:
         case "all":
             ops = get_ops(impls, max_n, seed, density)
             timings = get_timings(impls, max_n, seed, density)
+
             runtimes = get_runtimes(timings)
             cycles = get_cycles(timings)
             performances = get_performances(ops, timings)
-            roofline = True
+            gen_runtime = True
+            gen_performance = True
+            gen_roofline = True
         case "runtime":
-            pass
             timings = get_timings(impls, max_n, seed, density)
+
             runtimes = get_runtimes(timings)
+            gen_runtime = True
         case "performance":
             ops = get_ops(impls, max_n, seed, density)
             timings = get_timings(impls, max_n, seed, density)
+
             performances = get_performances(ops, timings)
+            gen_performance = True
         case "roofline":
             ops = get_ops(impls, max_n, seed, density)
             timings = get_timings(impls, max_n, seed, density)
+
             performances = get_performances(ops, timings)
-            roofline = True
+            gen_roofline = True
         case _:
             print(
                 "Plot type must be either 'all', 'runtime', 'performance', or 'roofline'"
             )
             exit(1)
 
-    if runtimes:
+    plt.rcParams["font.family"] = "Ubuntu Mono"
+    if gen_runtime:
         plot_runtime(runtimes, impls, max_n)
         save_plot("runtime", output)
-    if performances:
+    if gen_performance:
         plot_performance(performances, impls, max_n)
         save_plot("performance", output)
-    if roofline:
+    if gen_roofline:
         plot_roofline(ops, performances, impls, max_n)
         save_plot("roofline", output)
 
