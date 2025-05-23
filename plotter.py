@@ -3,6 +3,7 @@ import numpy as np
 import argparse
 import os
 import psutil
+import json
 
 from datetime import datetime
 from concurrent.futures import ProcessPoolExecutor
@@ -13,13 +14,15 @@ from subprocess import Popen, PIPE
 beta = 14.7368
 pi = 4
 pi_vec = 256 * 3
+start_n = 5
+colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
+
 core = 0
 if temp := psutil.cpu_count(logical=False):
     num_cores = temp
 else:
     num_cores = 1
 cores = [x for x in range(num_cores)]
-colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
 
 
 def bold(text: str) -> str:
@@ -30,10 +33,19 @@ def save_data(
     data: dict[str, list[int]] | dict[str, list[tuple[int, int]]],
     data_type: str,
     output: str,
-):
-    with open(f"out/data_{output}_{data_type}", "w") as f:
-        for k, v in data.items():
-            f.write(f"{k}: {" ".join(str(x) for x in v)}\n")
+) -> None:
+    file_name = f"data_{output}_{data_type}.json"
+    with open(f"out/{file_name}", "w") as f:
+        json.dump(data, f, indent=2)
+        print(f"Saved {data_type} data ({bold(file_name)})")
+
+
+def load_data(
+    data_path: str,
+) -> dict[str, list[int]] | dict[str, list[tuple[int, int]]]:
+    with open(data_path, "r") as f:
+        data = json.load(f)
+        return data
 
 
 def get_data(
@@ -56,7 +68,7 @@ def get_data(
         core += 1
 
     res = []
-    for n in range(5, max_n + 1):
+    for n in range(start_n, max_n + 1):
         async_args = [
             "taskset",
             "-c",
@@ -205,7 +217,7 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[str], max_n: in
 
     # Set ticks & horizontal lines
     ax.set_yscale("log", base=10)
-    inputs = [x for x in range(5, max_n + 1)]
+    inputs = [x for x in range(start_n, max_n + 1)]
     y_ticks = [10**x for x in range(-6, 6)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
@@ -261,7 +273,7 @@ def plot_performance(
     ax.yaxis.set_label_coords(-0.05, 1.0)
 
     # Set ticks & horizontal lines
-    inputs = [x for x in range(5, max_n + 1)]
+    inputs = [x for x in range(start_n, max_n + 1)]
     y_ticks = [2**x for x in range(-4, 11)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
@@ -413,7 +425,7 @@ def plot_roofline(
     # ========================= PLOT ========================= #
 
     i = 0
-    inputs = [n for n in range(5, max_n + 1)]
+    inputs = [n for n in range(start_n, max_n + 1)]
     lines = []
     for impl in impls:
         performances = all_performances[impl]
@@ -473,8 +485,9 @@ def plot_roofline(
 
 
 def save_plot(plot_type, name):
+    file_name = f"plot_{name}_{plot_type}.png"
     plt.savefig(
-        f"out/plot_{name}_{plot_type}.png",
+        f"out/{file_name}",
         format="png",
         dpi=300,
         bbox_inches="tight",
@@ -482,10 +495,11 @@ def save_plot(plot_type, name):
     )
     plt.show()
     plt.close()
-    print(f"Generated {plot_type} plot ({bold(f"plot_{name}_{plot_type}.png")})")
+    print(f"Generated {plot_type} plot ({bold(file_name)})")
 
 
 if __name__ == "__main__":
+
     curr_date = datetime.now().strftime("%m-%d_%H:%M")
 
     parser = argparse.ArgumentParser()
