@@ -299,6 +299,50 @@ static inline void merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   }
 }
 
+static inline void merge_bit_low7(u64 dash_n, u64 bi, u64 body_sz, u64 block,
+                                  u8 *not_imp, size_t bit_pow) {
+  static const u64 mask_arr[4]
+      __attribute__((aligned(32))) = {UINT64_MAX, UINT64_MAX, 0, 0};
+  if (body_sz == 128) {
+    ALGO_OP(128);
+    // load
+    u64 prev_id = band_start[dash_n] + bi * body_sz * 2; // 0100-
+    vec v1 = _mm256_lddqu_si256((vec *)addr(not_imp, prev_id));
+
+    // compute
+    vec v3 = _mm256_permute2x128_si256(v1, v1, 0x11);
+    vec v5 = _mm256_or_si256(v1, v3);
+
+    // store
+    u64 curr_id = band_start[dash_n + 1] + block * body_sz; // 01-0-
+    __m128i lower128 = _mm256_castsi256_si128(v5);
+    _mm_storeu_si128((__m128i *)addr(not_imp, curr_id), lower128);
+    return;
+  }
+  vec mask = _mm256_loadu_si256((vec *)mask_arr);
+  for (u64 internal = 0; internal < body_sz; internal += 256) {
+    ALGO_OP(256);
+    // load
+    u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
+    vec v1 = _mm256_lddqu_si256((vec *)addr(not_imp, prev_id));
+    vec v2 = _mm256_lddqu_si256((vec *)addr(not_imp, prev_id + 256));
+
+    // compute
+    vec v3 = _mm256_permute2x128_si256(v1, v1, 0x11);
+    vec v4 = _mm256_permute2x128_si256(v2, v2, 0x00);
+
+    vec v5 = _mm256_or_si256(v1, v3);
+    vec v6 = _mm256_or_si256(v2, v4);
+
+    vec v7 = _mm256_and_si256(mask, v5);
+    vec v8 = _mm256_andnot_si256(mask, v6);
+
+    vec v9 = _mm256_or_si256(v7, v8);
+    u64 curr_id = band_start[dash_n + 1] + block * body_sz + internal; // 01-0-
+    _mm256_storeu_si256((vec *)addr(not_imp, curr_id), v9);
+  }
+}
+
 static inline void merge_bit_high(u64 dash_n, u64 bi, u64 body_sz, u64 block,
                                   u8 *not_imp, size_t bit_pow) {
   size_t inner_size = 1 << bit_pow;
@@ -415,7 +459,7 @@ static inline void remove_bit_u256(u8 *not_maximal, u8 *not_implicant, int bits,
           _mm256_loadu_si256((__m256i *)&not_implicant[other_actual_index]);
       __m256i other_impl =
           _mm256_andnot_si256(other_not_impl, _mm256_set1_epi64x(-1));
-      
+
       ALGO_OP(256);
       close_implicant = _mm256_or_si256(close_implicant, other_impl);
     }
@@ -450,14 +494,14 @@ static inline void remove_bit_u64(u8 *not_maximal, u8 *not_implicant, int bits,
       close_implicant |= ((~not_imp) & masks[b]) << (1 << b);
       close_implicant |= ((~not_imp >> (1 << b)) & masks[b]);
     }
-    
+
     for (int b = 6; b < bits; b++) {
       size_t other_actual_index =
           (band_start[dashes] + (*index ^ (1 << b))) / 8;
       ALGO_OP(64);
       close_implicant |= ~(*((uint64_t *)&not_implicant[other_actual_index]));
     }
-    
+
     ALGO_OP(64);
     *((uint64_t *)&not_maximal[actual_index]) |= close_implicant;
   }
@@ -507,7 +551,7 @@ static inline void remove_bit_base(u8 *not_maximal, u8 *not_implicant, int bits,
         close_implicant = true;
       }
     }
-    
+
     if (close_implicant) {
       ALGO_OP(1);
       set(not_maximal, band_start[dashes] + *index, true);
@@ -553,6 +597,9 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
                          bit_pow);
         } else if (bit_pow >= 3 && bit_pow <= 6 && body_size > 4) {
           merge_bit_low3(dashes, bi, body_size, dashed_block, not_implicant,
+                         bit_pow);
+        } else if (bit_pow == 7) {
+          merge_bit_low7(dashes, bi, body_size, dashed_block, not_implicant,
                          bit_pow);
         } else if (bit_pow >= 8) {
           merge_bit_high(dashes, bi, body_size, dashed_block, not_implicant,
