@@ -26,6 +26,16 @@ def bold(text: str) -> str:
     return "\033[1m" + text + "\033[0m"
 
 
+def save_data(
+    data: dict[str, list[int]] | dict[str, list[tuple[int, int]]],
+    data_type: str,
+    output: str,
+):
+    with open(f"out/data_{output}_{data_type}", "w") as f:
+        for k, v in data.items():
+            f.write(f"{k}: {" ".join(str(x) for x in v)}\n")
+
+
 def get_data(
     binary_type: str,
     impl: str,
@@ -549,6 +559,11 @@ if __name__ == "__main__":
             exit(1)
 
     plt.rcParams["font.family"] = "Ubuntu Mono"
+    if ops:
+        save_data(ops, "ops", output)
+    if timings:
+        save_data(timings, "timings", output)
+
     if gen_runtime:
         plot_runtime(runtimes, impls, max_n)
         save_plot("runtime", output)
