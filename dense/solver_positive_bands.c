@@ -1,17 +1,16 @@
 #include <immintrin.h>
 
 #include "../cost.h"
-#include "../header/solver_bands_bits.h"
+#include "../header/solver_positive_bands.h"
 #include "../memory.h"
 #include "../timing.h"
 #include "../tsc_x86.h"
 #include "../utils/utils.h"
 
 /**
- * Based on `solver_bands_bits_optimized.c`
+ * Based on `solver_bands_in_bits.c`
  *
- * Optimization: Don't do this parent block next_dash based maximal tracking as
- * it is to time consuming.
+ * Change: switching from not_implicant to implicant
  */
 
 typedef uint8_t u8;
@@ -387,7 +386,7 @@ static inline void merge_bit_base(u64 dash_n, u64 bi, u64 body_sz, u64 block,
         band_start[dash_n] + bi * body_sz * 2 + split_internal + bit; // 01[1]0-
 
     ALGO_OP(1);
-    set(not_imp, dashed, get(not_imp, one) || get(not_imp, zero));
+    set(not_imp, dashed, get(not_imp, one) && get(not_imp, zero));
   }
 }
 
@@ -540,26 +539,23 @@ static inline void remove_bit_u8(u8 *not_maximal, u8 *not_implicant, int bits,
   }
 }
 
-static inline void remove_bit_base(u8 *not_maximal, u8 *not_implicant, int bits,
+static inline void remove_bit_base(u8 *maximal, u8 *implicant, int bits,
                                    size_t *index, size_t band_size,
                                    size_t dashes) {
   for (; *index < band_size; *index += 1) {
-    bool close_implicant = false;
+    bool is_maximal = get(implicant, band_start[dashes] + *index);
     for (int b = 0; b < bits; b++) {
       ALGO_OP(1);
-      if (!get(not_implicant, band_start[dashes] + (*index ^ (1 << b)))) {
-        close_implicant = true;
-      }
+      is_maximal &= !get(implicant, band_start[dashes] + (*index ^ (1 << b)));
     }
 
-    if (close_implicant) {
-      ALGO_OP(1);
-      set(not_maximal, band_start[dashes] + *index, true);
-    }
+    ALGO_OP(1);
+    set(maximal, band_start[dashes] + *index, is_maximal);
   }
 }
 
-void solve(const size_t n, uint8_t *data, const bool verbose) {
+void solve(const size_t n, uint8_t *implicant, uint8_t *maximal,
+           const bool verbose) {
   init_precomp_arrays(n);
   init_shuffle_mask();
 
@@ -569,12 +565,7 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
   const size_t bytes_data = (c2 + 7) / 8;
 
   TIMING_TRACK("start");
-  MEMORY_START("not_implicant", c);
-  uint8_t *not_implicant = (uint8_t *)calloc(bytes, sizeof(uint8_t));
-  for (size_t i = 0; i < bytes_data; i++) {
-    not_implicant[i] = ~data[i];
-  }
-  TIMING_TRACK("calloc");
+  MEMORY_START("implicant", c);
 
   // Iterating through (curr) number of dashes
   for (size_t dashes = 0; dashes < n; dashes++) {
@@ -592,30 +583,29 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
       for (size_t bi = 0; bi < inner_block_count; bi++) {
         MEMORY_MARKER("bi");
         size_t dashed_block = block_count(i, dashes + 1) + bi;
-        if (bit_pow <= 2 && body_size >= 32) {
-          merge_bit_low1(dashes, bi, body_size, dashed_block, not_implicant,
-                         bit_pow);
-        } else if (bit_pow >= 3 && bit_pow <= 6 && body_size > 4) {
-          merge_bit_low3(dashes, bi, body_size, dashed_block, not_implicant,
-                         bit_pow);
-        } else if (bit_pow == 7) {
-          merge_bit_low7(dashes, bi, body_size, dashed_block, not_implicant,
-                         bit_pow);
-        } else if (bit_pow >= 8) {
-          merge_bit_high(dashes, bi, body_size, dashed_block, not_implicant,
-                         bit_pow);
-        } else {
-          merge_bit_base(dashes, bi, body_size, dashed_block, not_implicant,
-                         bit_pow);
-        }
+        merge_bit_base(dashes, bi, body_size, dashed_block, implicant, bit_pow);
+        // if (bit_pow <= 2 && body_size >= 32) {
+        //   merge_bit_low1(dashes, bi, body_size, dashed_block, not_implicant,
+        //                  bit_pow);
+        // } else if (bit_pow >= 3 && bit_pow <= 6 && body_size > 4) {
+        //   merge_bit_low3(dashes, bi, body_size, dashed_block, not_implicant,
+        //                  bit_pow);
+        // } else if (bit_pow == 7) {
+        //   merge_bit_low7(dashes, bi, body_size, dashed_block, not_implicant,
+        //                  bit_pow);
+        // } else if (bit_pow >= 8) {
+        //   merge_bit_high(dashes, bi, body_size, dashed_block, not_implicant,
+        //                  bit_pow);
+        // } else {
+        //   merge_bit_base(dashes, bi, body_size, dashed_block, not_implicant,
+        //                  bit_pow);
+        // }
       }
     }
   }
-  MEMORY_DONE("not_implicant");
+  MEMORY_DONE("implicant");
 
-  uint8_t *not_maximal = (uint8_t *)calloc(bytes, sizeof(uint8_t));
-
-  MEMORY_START("not_maximal", c);
+  MEMORY_START("maximal", c);
   // Current dashes (band)
   for (size_t dashes = 0; dashes < n + 1; dashes++) {
     TIMING_TRACK("not_maximal");
@@ -626,35 +616,28 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
     size_t band_size = body_size * blocks;
     size_t index = 0;
 
-    // Going through blocks
-    if (band_start[dashes] % 256 == 0 && bits >= 8) {
-      remove_bit_u256(not_maximal, not_implicant, bits, &index, band_size,
-                      dashes);
-    }
+    // // Going through blocks
+    // if (band_start[dashes] % 256 == 0 && bits >= 8) {
+    //   remove_bit_u256(not_maximal, not_implicant, bits, &index, band_size,
+    //                   dashes);
+    // }
 
-    if (band_start[dashes] % 64 == 0 && bits >= 6) {
-      remove_bit_u64(not_maximal, not_implicant, bits, &index, band_size,
-                     dashes);
-    }
+    // if (band_start[dashes] % 64 == 0 && bits >= 6) {
+    //   remove_bit_u64(not_maximal, not_implicant, bits, &index, band_size,
+    //                  dashes);
+    // }
 
-    // Finer grained optimized.
-    if (band_start[dashes] % 8 == 0 && bits >= 3) {
-      remove_bit_u8(not_maximal, not_implicant, bits, &index, band_size,
-                    dashes);
-    }
+    // // Finer grained optimized.
+    // if (band_start[dashes] % 8 == 0 && bits >= 3) {
+    //   remove_bit_u8(not_maximal, not_implicant, bits, &index, band_size,
+    //                 dashes);
+    // }
 
     // Clean up
-    remove_bit_base(not_maximal, not_implicant, bits, &index, band_size,
-                    dashes);
+    remove_bit_base(maximal, implicant, bits, &index, band_size, dashes);
   }
 
-  MEMORY_DONE("not_maximal");
+  MEMORY_DONE("maximal");
 
-  TIMING_TRACK("not_maximal done");
-
-  for (size_t i = 0; i < bytes; i++) {
-    data[i] = ~not_implicant[i] & ~not_maximal[i];
-  }
-
-  TIMING_TRACK("final done");
+  TIMING_TRACK("maximal done");
 }
