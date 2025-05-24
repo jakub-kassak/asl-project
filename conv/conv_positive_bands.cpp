@@ -3,6 +3,7 @@
 #include "../utils/utils.h"
 #include <cassert>
 #include <chrono>
+#include <cmath>
 
 extern "C" {
 #include "../header/solver_positive_bands.h"
@@ -48,7 +49,7 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
   const size_t c = 1 << n;
   assert(f.size() == c);
 
-  const size_t byte_count = (pow3(n) + 8 - 1) / 8;
+  const size_t byte_count = (std::pow(3, n) + 8 - 1) / 8;
 
   std::vector<uint8_t> input(byte_count, 0);
   for (size_t v = 0; v < c; v++) {

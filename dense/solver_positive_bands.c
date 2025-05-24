@@ -60,8 +60,7 @@ static inline void set(uint8_t *arr, size_t i, bool val) {
 
 size_t count(const size_t n, size_t dashes) {
   size_t c = 0;
-  for (size_t i = 0; i < n; i++)
-    c += (dashes >> i & 1);
+  for (size_t i = 0; i < n; i++) c += (dashes >> i & 1);
   return c;
 }
 
@@ -139,8 +138,7 @@ int is_dash(uint64_t dashes, int index) { return (dashes & (1UL << index)); }
 // (0--00-0, 0b10)  => 0b10
 // (0--00-0, 0b100) => 0b1000
 int next_dash(uint64_t dashes, int index) {
-  while (index < 32 && !is_dash(dashes, index))
-    index += 1;
+  while (index < 32 && !is_dash(dashes, index)) index += 1;
   return index;
 }
 
@@ -150,13 +148,39 @@ size_t block_count(int total, int dashes) {
   return binom[total][dashes];
 }
 
-void print_m256i(__m256i vec) {
+static inline void print_m256i(__m256i vec) {
   uint8_t bytes[32];
   _mm256_storeu_si256((__m256i *)bytes, vec);
   for (int i = 0; i < 32; ++i) {
     printf("%02x ", bytes[i]);
   }
   printf("\n");
+}
+
+static inline void print_bin(u64 x, const char *name) {
+  printf("%s ", name);
+  for (int i = 0; i < 64; i++) {
+    printf(" %ld,", (x >> i) & 1);
+  }
+  printf("\n");
+}
+
+static inline vec mask256(u64 i) {
+  const u64 A[3][4] __attribute__((aligned(32))) = {
+      {UINT64_MAX, 0, 0, 0},
+      {UINT64_MAX, UINT64_MAX, 0, 0},
+      {UINT64_MAX, UINT64_MAX, UINT64_MAX, UINT64_MAX},
+  };
+  if (i == 128) {
+    return _mm256_loadu_si256((const __m256i *)&A[1][0]);
+  } else if (i == 256) {
+    return _mm256_loadu_si256((const __m256i *)&A[2][0]);
+  }
+  u64 bit = (64 - i) % 64;
+
+  vec a = _mm256_loadu_si256((const __m256i *)&A[0][0]);
+  vec c = _mm256_srli_epi64(a, bit);
+  return c;
 }
 
 // requires impl to be zeroed out
@@ -179,24 +203,6 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
         band_start[dash_n + 1] + block * body_sz + internal; // 01-0-
     ((u64 *)imp)[curr_id / 64] |= dashed << curr_id % 64;
   }
-}
-
-static inline vec mask256(u64 i) {
-  const u64 A[3][4] __attribute__((aligned(32))) = {
-      {UINT64_MAX, 0, 0, 0},
-      {UINT64_MAX, UINT64_MAX, 0, 0},
-      {UINT64_MAX, UINT64_MAX, UINT64_MAX, UINT64_MAX},
-  };
-  if (i == 128) {
-    return _mm256_loadu_si256((const __m256i *)&A[1][0]);
-  } else if (i == 256) {
-    return _mm256_loadu_si256((const __m256i *)&A[2][0]);
-  }
-  u64 bit = (64 - i) % 64;
-
-  vec a = _mm256_loadu_si256((const __m256i *)&A[0][0]);
-  vec c = _mm256_srli_epi64(a, bit);
-  return c;
 }
 
 static inline void merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
@@ -427,8 +433,12 @@ static inline void remove_bit_u256(u8 *maximal, u8 *implicant, int bits,
 
     for (int b = 0; b < 3; b++) {
       int shift = 1 << b;
-      is_maximal = _mm256_andnot_si256(_mm256_slli_epi64(_mm256_and_si256(imp, masks[b]), shift), is_maximal);
-      is_maximal = _mm256_andnot_si256(_mm256_and_si256(_mm256_srli_epi64(imp, shift), masks[b]), is_maximal);
+      is_maximal = _mm256_andnot_si256(
+          _mm256_slli_epi64(_mm256_and_si256(imp, masks[b]), shift),
+          is_maximal);
+      is_maximal = _mm256_andnot_si256(
+          _mm256_and_si256(_mm256_srli_epi64(imp, shift), masks[b]),
+          is_maximal);
 
       ALGO_OP(256);
     }
@@ -442,8 +452,8 @@ static inline void remove_bit_u256(u8 *maximal, u8 *implicant, int bits,
 
     // Shuffle 128 bit word.
     ALGO_OP(256);
-    is_maximal = _mm256_andnot_si256(
-        _mm256_permute2x128_si256(imp, imp, 0x01), is_maximal);
+    is_maximal = _mm256_andnot_si256(_mm256_permute2x128_si256(imp, imp, 0x01),
+                                     is_maximal);
 
     for (int b = 8; b < bits; b++) {
       size_t other_actual_index =
@@ -456,17 +466,8 @@ static inline void remove_bit_u256(u8 *maximal, u8 *implicant, int bits,
     }
 
     ALGO_OP(256);
-    _mm256_storeu_si256((__m256i *)&maximal[actual_index],
-                        is_maximal);
+    _mm256_storeu_si256((__m256i *)&maximal[actual_index], is_maximal);
   }
-}
-
-inline static void print_bin(u64 x, const char *name) {
-  printf("%s ", name);
-  for (int i = 0; i < 64; i++) {
-    printf(" %ld,", (x >> i) & 1);
-  }
-  printf("\n");
 }
 
 static inline void remove_bit_u64(u8 *maximal, u8 *implicant, int bits,
@@ -545,11 +546,6 @@ static inline void remove_bit_base(u8 *maximal, u8 *implicant, int bits,
     bool is_maximal = get(implicant, band_start[dashes] + *index);
     for (int b = 0; b < bits; b++) {
       ALGO_OP(1);
-      // if (is_maximal &&
-      //     get(implicant, band_start[dashes] + (*index ^ (1 << b)))) {
-      //   printf("index: %ld\n", *index / 64);
-      //   printf("xor: %ld\n", (*index ^ (1 << b)) / 64);
-      // }
       is_maximal &= !get(implicant, band_start[dashes] + (*index ^ (1 << b)));
     }
 
@@ -564,9 +560,6 @@ void solve(const size_t n, uint8_t *implicant, uint8_t *maximal,
   init_shuffle_mask();
 
   const size_t c = pow3(n);
-  const size_t bytes = (c + 7) / 8;
-  const size_t c2 = 1ull << n;
-  const size_t bytes_data = (c2 + 7) / 8;
 
   TIMING_TRACK("start");
   MEMORY_START("implicant", c);
