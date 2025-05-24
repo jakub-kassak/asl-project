@@ -20,6 +20,7 @@ SRC_DIR = "."
 MAKEFILE_PATH = "build/Makefile"
 TESTER_PATH = "test_all.sh"
 
+
 # Returns a list of tuples (impl_dir, solver_name, conv_name, extension, flags).
 def find_solvers(impl_dirs):
     solver_filename_regex = re.compile(
@@ -27,7 +28,7 @@ def find_solvers(impl_dirs):
     )
     include_directive_regex = re.compile(r'#include\s+".*solver_(?P<conv>\w+)\.h(pp)?"')
     compile_flags_regex = re.compile(r"COMPILE_FLAGS\((?P<flags>[^)]*)\)")
-    do_not_compile_directive_regex = re.compile(r'build directive: DO NOT COMPILE')
+    do_not_compile_directive_regex = re.compile(r"build directive: DO NOT COMPILE")
     solvers = []
     for impl_dir in impl_dirs:
         for fname in os.listdir(impl_dir):
@@ -47,7 +48,9 @@ def find_solvers(impl_dirs):
                         do_not_compile = True
                         break
             if do_not_compile:
-                sys.stderr.write(f"Skipping {fname} (marked as \"DO NOT COMPILE\" -> check the source file)\n")
+                sys.stderr.write(
+                    f'Skipping {fname} (marked as "DO NOT COMPILE" -> check the source file)\n'
+                )
                 continue
             with open(path, "r") as f:
                 for line in f:
@@ -69,7 +72,9 @@ def find_solvers(impl_dirs):
     return solvers
 
 
-def write_makefile(solvers, conv_dir, src_dir, makefile_path, tester_path, conservative_architecture):
+def write_makefile(
+    solvers, conv_dir, src_dir, makefile_path, tester_path, conservative_architecture
+):
     out_dir = os.path.dirname(os.path.abspath(makefile_path))
 
     def rel_impl(impl_dir):
@@ -83,7 +88,9 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path, tester_path, conse
     if dirpath and not os.path.exists(dirpath):
         os.makedirs(dirpath)
 
-    rel_correctness = os.path.relpath(out_dir, os.path.dirname(os.path.abspath(tester_path)))
+    rel_correctness = os.path.relpath(
+        out_dir, os.path.dirname(os.path.abspath(tester_path))
+    )
 
     with open(makefile_path, "w") as mkf, open(tester_path, "w") as tstf:
         mkf.write(
@@ -119,10 +126,14 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path, tester_path, conse
                 # The intent with `conservative_architecture` was to be able to run in the gitlab CI.
                 # Unfortunately, this doesn't seem to be conservative enough. We'd probably also have
                 # to disable the AVX2 and/or BMI2
-                cflags = "-g -O0 -mbmi2 -mavx2" + ("" if conservative_architecture else " -march=native")
+                cflags = "-g -O0 -mbmi2 -mavx2" + (
+                    "" if conservative_architecture else " -march=native"
+                )
                 cxxflags = "-g -O0 -std=c++20"
             else:
-                cflags = "-O3 -mbmi2 -mavx2" + ("" if conservative_architecture else " -march=native")
+                cflags = "-O3 -mbmi2 -mavx2" + (
+                    "" if conservative_architecture else " -march=native"
+                )
                 cxxflags = "-O3 -std=c++20"
 
             # Shared C++ object files
@@ -185,7 +196,7 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path, tester_path, conse
             for _, solver, conv, _, _ in solvers:
                 conv_src = os.path.join(rel_conv, f"conv_{conv}.cpp")
                 test_path = os.path.join(rel_correctness, f"correctness_{solver}")
-                tstf.write(f"echo \"TESTING {solver}\"\n")
+                tstf.write(f'echo "TESTING {solver}"\n')
                 tstf.write(f"{test_path}\n")
                 execs = [
                     (
@@ -271,7 +282,14 @@ def write_makefile(solvers, conv_dir, src_dir, makefile_path, tester_path, conse
 
 def main():
     solvers = find_solvers(IMPL_DIRS)
-    write_makefile(solvers, CONV_DIR, SRC_DIR, MAKEFILE_PATH, TESTER_PATH, len(sys.argv) > 1 and sys.argv[1] == "CI")
+    write_makefile(
+        solvers,
+        CONV_DIR,
+        SRC_DIR,
+        MAKEFILE_PATH,
+        TESTER_PATH,
+        len(sys.argv) > 1 and sys.argv[1] == "CI",
+    )
 
 
 if __name__ == "__main__":
