@@ -260,6 +260,11 @@ def write_makefile(
                 ["./generator.o", "../microbenchmark.cpp"],
                 "-std=c++20 -O3 -mbmi2 -mavx2 -march=native",
             ),
+            (
+                "debug/microbenchmark",
+                ["./generator.o", "../microbenchmark.cpp"],
+                "-std=c++20 -O1 -g -mbmi2 -mavx2 -march=native",
+            ),
         ]
         for exec_name, deps, flags in standalones:
             dep_str = " ".join(deps)
