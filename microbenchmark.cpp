@@ -58,7 +58,8 @@ static inline void set(u8 *arr, size_t i, bool val) {
 
 size_t count(const size_t n, const u64 dashes) {
   size_t c = 0;
-  for (size_t i = 0; i < n; i++) c += (dashes >> i & 1);
+  for (size_t i = 0; i < n; i++)
+    c += (dashes >> i & 1);
   return c;
 }
 
@@ -132,7 +133,8 @@ size_t inv_block_idx(int n, int k, size_t index) {
 bool is_dash(u64 dashes, size_t index) { return (dashes & (1UL << index)); }
 
 size_t next_dash(u64 dashes, size_t index) {
-  while (index < 32 && !is_dash(dashes, index)) index += 1;
+  while (index < 32 && !is_dash(dashes, index))
+    index += 1;
   return index;
 }
 
@@ -398,6 +400,27 @@ static inline void merge_bit_base(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   }
 }
 
+static inline void merge_bit_opt(u64 dash_n, u64 bi, u64 body_sz, u64 block,
+                                 u8 *impl_opt, size_t dash_pos,
+                                 const char *optimization) {
+  if (dash_pos <= 2 && body_sz > 4) {
+    optimization = "merge_bit_low1";
+    merge_bit_low1(0, 0, body_sz, 0, impl_opt, dash_pos);
+  } else if (dash_pos >= 3 && dash_pos <= 6 && body_sz > 4) {
+    optimization = "merge_bit_low3";
+    merge_bit_low3(0, 0, body_sz, 0, impl_opt, dash_pos);
+  } else if (dash_pos == 7) {
+    optimization = "merge_bit_low7";
+    merge_bit_low7(0, 0, body_sz, 0, impl_opt, dash_pos);
+  } else if (dash_pos >= 8) {
+    optimization = "merge_bit_high";
+    merge_bit_high(0, 0, body_sz, 0, impl_opt, dash_pos);
+  } else {
+    optimization = "merge_bit_base";
+    merge_bit_base(0, 0, body_sz, 0, impl_opt, dash_pos);
+  }
+}
+
 // ========================= Not Maximal Functions ========================= //
 
 static inline void remove_bit_u256(u8 *maximal, u8 *implicant, int bits,
@@ -532,7 +555,7 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   }
   const size_t body_sz = 1 << (n - 1);
 
-  const int repetitions = 10;
+  const int repetitions = 200;
 
   // Warm up CPU.
   for (int i = 0; i < repetitions; i++) {
@@ -548,29 +571,17 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   const char *optimization = "Base";
   const auto time_start_opt = std::chrono::high_resolution_clock::now();
   for (int i = 0; i < repetitions; i++) {
-    if (dash_pos <= 2 && body_sz > 4) {
-      optimization = "merge_bit_low1";
-      merge_bit_low1(0, 0, body_sz, 0, impl_opt, dash_pos);
-    } else if (dash_pos >= 3 && dash_pos <= 6 && body_sz > 4) {
-      optimization = "merge_bit_low3";
-      merge_bit_low3(0, 0, body_sz, 0, impl_opt, dash_pos);
-    } else if (dash_pos == 7) {
-      optimization = "merge_bit_low7";
-      merge_bit_low7(0, 0, body_sz, 0, impl_opt, dash_pos);
-    } else if (dash_pos >= 8) {
-      optimization = "merge_bit_high";
-      merge_bit_high(0, 0, body_sz, 0, impl_opt, dash_pos);
-    } else {
-      merge_bit_base(0, 0, body_sz, 0, impl_opt, dash_pos);
-    }
+    merge_bit_opt(0, 0, body_sz, 0, impl_opt, dash_pos, optimization);
   }
   const auto time_end_opt = std::chrono::high_resolution_clock::now();
 
+  auto time_base = time_end_base - time_start_base;
+  auto time_opt = time_end_opt - time_start_opt;
   cout << "======== Implicant Step [dash position " << dash_pos
        << "] ========" << endl;
-  cout << "Base: " << (time_end_base - time_start_base) / repetitions << endl;
-  cout << "Opt(" << optimization
-       << "): " << (time_end_opt - time_start_opt) / repetitions << endl;
+  cout << "Base: " << time_base / repetitions << endl;
+  cout << "Opt(" << optimization << "): " << time_opt / repetitions << endl;
+  cout << "Speedup: " << time_base / time_opt << endl;
 }
 
 void time_max(size_t n, u8 *impl_base, u8 *impl_opt, u8 *max_base, u8 *max_opt,
@@ -634,16 +645,17 @@ void time_max(size_t n, u8 *impl_base, u8 *impl_opt, u8 *max_base, u8 *max_opt,
 
 int main(int argc, char **argv) {
   const std::string help_msg = std::format(
-      "Usage: {} [-s <seed>|-d <density>|-a|-h] <n> <dash_pos> <impl|max>",
+      "Usage: {} [-s <seed>|-d <density>|-a|-t|-h] <n> <dash_pos> <impl|max>",
       argv[0]);
 
   int opt;
   bool do_all = false;
   size_t seed = 420;
   double density = 0.5;
+  bool test_correctness = false;
 
   // Read argument
-  while ((opt = getopt(argc, argv, "s:d:ha")) != -1) {
+  while ((opt = getopt(argc, argv, "s:d:hat")) != -1) {
     switch (opt) {
     case 's':
       if (optarg == nullptr || optarg[0] == '\0') {
@@ -665,6 +677,9 @@ int main(int argc, char **argv) {
     case 'h':
       cout << help_msg << endl;
       return 0;
+    case 't':
+      test_correctness = true;
+      break;
     default:
       cout << help_msg << endl;
       return 1;
@@ -709,6 +724,27 @@ int main(int argc, char **argv) {
   init_shuffle_mask();
 
   if (type == "impl") {
+    // Correctness check
+    if (test_correctness) {
+      bool correct = true;
+      const size_t body_sz = 1 << (n - 1);
+      const char *optimization = "Base";
+      for (size_t dash_pos = 0; dash_pos < n; dash_pos++) {
+        merge_bit_base(0, 0, body_sz, 0, &impl_base[0], dash_pos);
+        merge_bit_opt(0, 0, body_sz, 0, &impl_opt[0], dash_pos, optimization);
+        if (impl_base != impl_opt) {
+          cout << "Correctness check for dash position " << dash_pos
+               << " failed\n";
+          correct = false;
+        }
+      }
+      if (!correct) {
+        return 0;
+      } else {
+        cout << "All correct.\n";
+      }
+    }
+
     if (do_all) {
       for (size_t i = 0; i < n; i++) {
         time_impl(n, &impl_base[0], &impl_opt[0], i);
