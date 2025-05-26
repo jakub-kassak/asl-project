@@ -10,6 +10,8 @@ using std::cout, std::endl;
 
 // typedef result_t term_set_t;
 typedef uint8_t u8;
+typedef uint16_t u16;
+typedef uint32_t u32;
 typedef uint64_t u64;
 typedef uint32_t u32;
 typedef __m256i vec;
@@ -176,23 +178,151 @@ static void init_shuffle_mask() {
 // ======================== Not Implicant Functions ======================== //
 
 static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
-                                  u8 *imp, size_t bit_pow) {
-  u64 bit = 1L << bit_pow;
-  for (u64 internal = 0; internal < body_sz; internal += 32) {
+                                  u8 *imp, size_t dash_pos) {
+  u64 bit = 1L << dash_pos;
+  size_t prev_id = band_start[dash_n] + bi * body_sz * 2;    // 0100-
+  size_t curr_id = band_start[dash_n + 1] + block * body_sz; // 01-0-
+  if (body_sz == 8) {
     // load
-    size_t prev_id =
-        band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
+    u16 vals = ((u16 *)imp)[prev_id / 16];
+
+    u64 dashed_holed =
+        (vals & b_msk[dash_pos]) & ((vals & ~b_msk[dash_pos]) >> bit);
+
+    u64 dashed = _pext_u64(dashed_holed, b_msk[dash_pos]);
+
+    // store
+    imp[curr_id / 8] = ((u8)dashed);
+    return;
+  }
+  if (body_sz == 16) {
+    // load
+    u32 vals = ((u32 *)imp)[prev_id / 32];
+
+    u64 dashed_holed =
+        (vals & b_msk[dash_pos]) & ((vals & ~b_msk[dash_pos]) >> bit);
+
+    u64 dashed = _pext_u64(dashed_holed, b_msk[dash_pos]);
+
+    // store
+    ((u16 *)imp)[curr_id / 16] = ((u16)dashed);
+    return;
+  }
+  if (body_sz == 32) {
+    // load
+    size_t prev_id = band_start[dash_n] + bi * body_sz * 2; // 0100-
     u64 vals = ((u64 *)imp)[prev_id / 64];
 
     u64 dashed_holed =
-        (vals & b_msk[bit_pow]) & ((vals & ~b_msk[bit_pow]) >> bit);
+        (vals & b_msk[dash_pos]) & ((vals & ~b_msk[dash_pos]) >> bit);
 
-    u64 dashed = _pext_u64(dashed_holed, b_msk[bit_pow]);
+    u64 dashed = _pext_u64(dashed_holed, b_msk[dash_pos]);
 
     // store
-    size_t curr_id =
-        band_start[dash_n + 1] + block * body_sz + internal; // 01-0-
-    ((u64 *)imp)[curr_id / 64] |= dashed << curr_id % 64;
+    ((u32 *)imp)[curr_id / 32] = dashed;
+    return;
+  }
+  vec mask = _mm256_set1_epi64x(b_msk[dash_pos]);
+  u64 i = 0;
+  vec *prev_ptr = (vec *)(&((u64 *)imp)[prev_id / 64]);
+  __m128i *curr_ptr = (__m128i *)&((u64 *)imp)[curr_id / 64];
+  if (body_sz == 64) {
+    // load
+    vec vals = _mm256_loadu_si256(prev_ptr);
+
+    vec part1 = _mm256_and_si256(vals, mask);
+    vec part2 = _mm256_srli_epi64(_mm256_andnot_si256(mask, vals), bit);
+    vec dashed_holed = _mm256_and_si256(part1, part2);
+
+    __m128i lo128 = _mm256_castsi256_si128(dashed_holed);
+
+    uint64_t x0 = _mm_cvtsi128_si64(lo128);
+    u64 dashed0 = _pext_u64(x0, b_msk[dash_pos]);
+    uint64_t x1 =
+        _mm_cvtsi128_si64(_mm_shuffle_epi32(lo128, _MM_SHUFFLE(1, 0, 3, 2)));
+    u64 dashed1 = _pext_u64(x1, b_msk[dash_pos]) << 32;
+    u64 dashed01 = dashed0 | dashed1;
+
+    // store
+    ((u64 *)imp)[curr_id / 64] = dashed01;
+    return;
+  }
+
+  if (body_sz == 128) {
+    // load
+    vec vals = _mm256_loadu_si256(prev_ptr++);
+
+    vec part1 = _mm256_and_si256(vals, mask);
+    vec part2 = _mm256_srli_epi64(_mm256_andnot_si256(mask, vals), bit);
+    vec dashed_holed = _mm256_and_si256(part1, part2);
+
+    uint64_t x0 = _mm256_extract_epi64(dashed_holed, 0);
+    uint64_t x1 = _mm256_extract_epi64(dashed_holed, 1);
+    uint64_t x2 = _mm256_extract_epi64(dashed_holed, 2);
+    uint64_t x3 = _mm256_extract_epi64(dashed_holed, 3);
+
+    u64 dashed0 = _pext_u64(x0, b_msk[dash_pos]);
+    u64 dashed1 = _pext_u64(x1, b_msk[dash_pos]) << 32;
+    u64 dashed2 = _pext_u64(x2, b_msk[dash_pos]);
+    u64 dashed3 = _pext_u64(x3, b_msk[dash_pos]) << 32;
+
+    u64 dashed01 = dashed0 | dashed1;
+    u64 dashed23 = dashed2 | dashed3;
+
+    __m128i dashed0123 = _mm_set_epi64x(dashed23, dashed01);
+
+    // store
+    size_t curr_id = band_start[dash_n + 1] + block * body_sz + i; // 01-0-
+    _mm_storeu_si128(curr_ptr++, dashed0123);
+  }
+
+  for (; i < body_sz; i += 256) {
+    // —— First chunk ——
+    vec vals0 = _mm256_loadu_si256(prev_ptr++);
+    vec part10 = _mm256_and_si256(vals0, mask);
+    vec part20 = _mm256_srli_epi64(_mm256_andnot_si256(mask, vals0), bit);
+    vec dashed_holed0 = _mm256_and_si256(part10, part20);
+
+    uint64_t x0 = _mm256_extract_epi64(dashed_holed0, 0);
+    uint64_t x1 = _mm256_extract_epi64(dashed_holed0, 1);
+    uint64_t x2 = _mm256_extract_epi64(dashed_holed0, 2);
+    uint64_t x3 = _mm256_extract_epi64(dashed_holed0, 3);
+
+    u64 d0 = _pext_u64(x0, b_msk[dash_pos]);
+    u64 d1 = _pext_u64(x1, b_msk[dash_pos]) << 32;
+    u64 d2 = _pext_u64(x2, b_msk[dash_pos]);
+    u64 d3 = _pext_u64(x3, b_msk[dash_pos]) << 32;
+
+    u64 dash01 = d0 | d1;
+    u64 dash23 = d2 | d3;
+    __m128i out0 = _mm_set_epi64x(dash23, dash01);
+
+    // —— Second chunk ——
+    vec vals1 = _mm256_loadu_si256(prev_ptr++);
+    vec part11 = _mm256_and_si256(vals1, mask);
+    vec part21 = _mm256_srli_epi64(_mm256_andnot_si256(mask, vals1), bit);
+    vec dashed_holed1 = _mm256_and_si256(part11, part21);
+
+    uint64_t y0 = _mm256_extract_epi64(dashed_holed1, 0);
+    uint64_t y1 = _mm256_extract_epi64(dashed_holed1, 1);
+    uint64_t y2 = _mm256_extract_epi64(dashed_holed1, 2);
+    uint64_t y3 = _mm256_extract_epi64(dashed_holed1, 3);
+
+    u64 e0 = _pext_u64(y0, b_msk[dash_pos]);
+    u64 e1 = _pext_u64(y1, b_msk[dash_pos]) << 32;
+    u64 e2 = _pext_u64(y2, b_msk[dash_pos]);
+    u64 e3 = _pext_u64(y3, b_msk[dash_pos]) << 32;
+
+    u64 dash45 = e0 | e1;
+    u64 dash67 = e2 | e3;
+    __m128i out1 = _mm_set_epi64x(dash67, dash45);
+
+    // —— Combined store for both chunks ——
+    size_t base_idx = band_start[dash_n + 1] + block * body_sz + i;
+    // store first 128-bit
+    _mm_storeu_si128(curr_ptr++, out0);
+    // store second 128-bit
+    _mm_storeu_si128(curr_ptr++, out1);
   }
 }
 
@@ -400,25 +530,26 @@ static inline void merge_bit_base(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   }
 }
 
-static inline void merge_bit_opt(u64 dash_n, u64 bi, u64 body_sz, u64 block,
-                                 u8 *impl_opt, size_t dash_pos,
-                                 const char *optimization) {
-  if (dash_pos <= 2 && body_sz > 4) {
-    optimization = "merge_bit_low1";
+static inline u8 merge_bit_opt(u64 dash_n, u64 bi, u64 body_sz, u64 block,
+                               u8 *impl_opt, size_t dash_pos) {
+  u8 opt_id = 0;
+  if (dash_pos <= 2 && body_sz >= 16) {
+    opt_id = 1;
     merge_bit_low1(0, 0, body_sz, 0, impl_opt, dash_pos);
   } else if (dash_pos >= 3 && dash_pos <= 6 && body_sz > 4) {
-    optimization = "merge_bit_low3";
+    opt_id = 2;
     merge_bit_low3(0, 0, body_sz, 0, impl_opt, dash_pos);
   } else if (dash_pos == 7) {
-    optimization = "merge_bit_low7";
+    opt_id = 3;
     merge_bit_low7(0, 0, body_sz, 0, impl_opt, dash_pos);
   } else if (dash_pos >= 8) {
-    optimization = "merge_bit_high";
+    opt_id = 4;
     merge_bit_high(0, 0, body_sz, 0, impl_opt, dash_pos);
   } else {
-    optimization = "merge_bit_base";
+    opt_id = 5;
     merge_bit_base(0, 0, body_sz, 0, impl_opt, dash_pos);
   }
+  return opt_id;
 }
 
 // ========================= Not Maximal Functions ========================= //
@@ -555,7 +686,7 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   }
   const size_t body_sz = 1 << (n - 1);
 
-  const int repetitions = 200;
+  const int repetitions = 20;
 
   // Warm up CPU.
   for (int i = 0; i < repetitions; i++) {
@@ -568,10 +699,13 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   }
   const auto time_end_base = std::chrono::high_resolution_clock::now();
 
-  const char *optimization = "Base";
+  const char *optimization[6] = {"Base",           "merge_bit_low1",
+                                 "merge_bit_low3", "merge_bit_low7",
+                                 "merge_bit_high", "merge_bit_base"};
+  u8 opt_id = 0;
   const auto time_start_opt = std::chrono::high_resolution_clock::now();
   for (int i = 0; i < repetitions; i++) {
-    merge_bit_opt(0, 0, body_sz, 0, impl_opt, dash_pos, optimization);
+    opt_id = merge_bit_opt(0, 0, body_sz, 0, impl_opt, dash_pos);
   }
   const auto time_end_opt = std::chrono::high_resolution_clock::now();
 
@@ -580,7 +714,7 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   cout << "======== Implicant Step [dash position " << dash_pos
        << "] ========" << endl;
   cout << "Base: " << time_base / repetitions << endl;
-  cout << "Opt(" << optimization << "): " << time_opt / repetitions << endl;
+  cout << "Opt(" << optimization[opt_id] << "): " << time_opt / repetitions << endl;
   cout << "Speedup: " << time_base / time_opt << endl;
 }
 
@@ -728,10 +862,9 @@ int main(int argc, char **argv) {
     if (test_correctness) {
       bool correct = true;
       const size_t body_sz = 1 << (n - 1);
-      const char *optimization = "Base";
       for (size_t dash_pos = 0; dash_pos < n; dash_pos++) {
         merge_bit_base(0, 0, body_sz, 0, &impl_base[0], dash_pos);
-        merge_bit_opt(0, 0, body_sz, 0, &impl_opt[0], dash_pos, optimization);
+        merge_bit_opt(0, 0, body_sz, 0, &impl_opt[0], dash_pos);
         if (impl_base != impl_opt) {
           cout << "Correctness check for dash position " << dash_pos
                << " failed\n";
