@@ -54,6 +54,7 @@ def get_data(
     max_n: int,
     seed: int,
     density: float,
+    iteration: int,
     run_async: bool = False,
 ) -> dict[str, list[int | tuple[int, int]]]:
     if binary_type not in ["cost", "timing"]:
@@ -91,7 +92,7 @@ def get_data(
 
         a_arr = []
         b_arr = []
-        for _ in range(3):
+        for _ in range(iteration):
             p = Popen(
                 async_args if run_async else args,
                 stdout=PIPE,
@@ -123,22 +124,24 @@ def get_data(
 
 
 def get_ops(
-    impls: list[str], max_n: int, seed: int, density: float
+    impls: list[str], max_n: int, seed: int, density: float, iter: int
 ) -> dict[str, list[int]]:
     ops = {}
     for impl in impls:
-        ops |= get_data("cost", impl, max_n, seed, density)
+        ops |= get_data("cost", impl, max_n, seed, density, iter)
 
     return ops
 
 
 def get_ops_async(
-    impls: list[str], max_n: int, seed: int, density: float
+    impls: list[str], max_n: int, seed: int, density: float, iter: int
 ) -> dict[str, list[int]]:
     with ProcessPoolExecutor() as executor:
         futures = []
         for impl in impls:
-            future = executor.submit(get_data, "cost", impl, max_n, seed, density, True)
+            future = executor.submit(
+                get_data, "cost", impl, max_n, seed, density, iter, True
+            )
             futures.append(future)
 
         results = [future.result() for future in futures]
@@ -148,23 +151,23 @@ def get_ops_async(
 
 
 def get_timings(
-    impls: list[str], max_n: int, seed: int, density: float
+    impls: list[str], max_n: int, seed: int, density: float, iter: int
 ) -> dict[str, list[tuple[int, int]]]:
     timings = {}
     for impl in impls:
-        timings |= get_data("timing", impl, max_n, seed, density)
+        timings |= get_data("timing", impl, max_n, seed, density, iter)
 
     return timings
 
 
 def get_timings_async(
-    impls: list[str], max_n: int, seed: int, density: float
+    impls: list[str], max_n: int, seed: int, density: float, iter: int
 ) -> dict[str, list[int]]:
     with ProcessPoolExecutor() as executor:
         futures = []
         for impl in impls:
             future = executor.submit(
-                get_data, "timing", impl, max_n, seed, density, True
+                get_data, "timing", impl, max_n, seed, density, iter, True
             )
             futures.append(future)
 
@@ -517,6 +520,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "-a", "--async", dest="run_async", action="store_true", default=False
     )
+    parser.add_argument("-i", "--iteration", dest="iter", default=5)
     parser.add_argument("impls", nargs="+")
     args = parser.parse_args()
 
@@ -526,6 +530,7 @@ if __name__ == "__main__":
     output = str(args.output)
     plot_type = str(args.plot_type)
     run_async = bool(args.run_async)
+    iter = int(args.iter)
     impls = args.impls
 
     ops = {}
@@ -540,8 +545,8 @@ if __name__ == "__main__":
     os.makedirs("out", exist_ok=True)
     match plot_type:
         case "all":
-            ops = get_ops(impls, max_n, seed, density)
-            timings = get_timings(impls, max_n, seed, density)
+            ops = get_ops(impls, max_n, seed, density, iter)
+            timings = get_timings(impls, max_n, seed, density, iter)
 
             runtimes = get_runtimes(timings)
             cycles = get_cycles(timings)
@@ -550,19 +555,19 @@ if __name__ == "__main__":
             gen_performance = True
             gen_roofline = True
         case "runtime":
-            timings = get_timings(impls, max_n, seed, density)
+            timings = get_timings(impls, max_n, seed, density, iter)
 
             runtimes = get_runtimes(timings)
             gen_runtime = True
         case "performance":
-            ops = get_ops(impls, max_n, seed, density)
-            timings = get_timings(impls, max_n, seed, density)
+            ops = get_ops(impls, max_n, seed, density, iter)
+            timings = get_timings(impls, max_n, seed, density, iter)
 
             performances = get_performances(ops, timings)
             gen_performance = True
         case "roofline":
-            ops = get_ops(impls, max_n, seed, density)
-            timings = get_timings(impls, max_n, seed, density)
+            ops = get_ops(impls, max_n, seed, density, iter)
+            timings = get_timings(impls, max_n, seed, density, iter)
 
             performances = get_performances(ops, timings)
             gen_roofline = True
