@@ -20,9 +20,6 @@ typedef uint64_t u64;
 typedef __m256i vec;
 
 #define addr(arr, i) (((uint64_t *)((size_t)(arr) + ((i) / 8))))
-#define acc8(arr, i) *addr(arr, i)
-#define pext(a, mask)                                                          \
-  = ((uint64_t)_pext_u64((unsigned long long)(a), (unsigned long long)(mask)))
 
 const u64 b_msk[] = {
     0b0101010101010101010101010101010101010101010101010101010101010101ULL,
@@ -33,14 +30,6 @@ const u64 b_msk[] = {
 };
 
 static inline uint64_t min(uint64_t a, uint64_t b) { return (a < b) ? a : b; }
-
-// To create at runtime
-typedef union {
-  __m256i vec;
-  uint64_t arr[4];
-} m256i_union_t;
-
-const m256i_union_t ones = {.arr = {-1ULL, -1ULL, -1ULL, -1ULL}};
 
 // From Jakubs'`u32_lattice_bits` with slight modifications.
 static inline bool get(uint8_t *arr, size_t i) {
@@ -57,98 +46,6 @@ static inline void set(uint8_t *arr, size_t i, bool val) {
   size_t offset = i % 8;
   arr[id] &= ~(1 << offset);
   arr[id] |= val << offset;
-}
-
-size_t count(const size_t n, size_t dashes) {
-  size_t c = 0;
-  for (size_t i = 0; i < n; i++)
-    c += (dashes >> i & 1);
-  return c;
-}
-
-// Returns index of minterm (vars)
-size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
-  if (dashes == 0) {
-    // Short cut for inserting.
-    return vars;
-  }
-
-  size_t k = count(n, dashes);
-  size_t remaining = k;
-  size_t block_index = 0;
-  uint64_t body = vars;
-
-  for (int i = n - 1; i >= 0; i--) {
-    if (remaining == i + 1) {
-      body = body >> remaining;
-      break;
-    }
-
-    if ((dashes >> i) & 1) {
-      size_t mask = (1 << i) - 1;
-      body = (body >> 1) & ~mask | body & mask;
-      block_index += binom[i][remaining];
-      remaining -= 1;
-    }
-  }
-
-  size_t p = 1 << (n - k);
-  return block_index * p + ((p - 1) & body);
-}
-
-// Returns block id given positions of dashes
-size_t block_idx(int n, uint64_t dashes) {
-  size_t index = 0;
-  size_t k = count(n, dashes);
-
-  for (int i = n - 1; i >= 0; i--) {
-    if (k == i + 1) {
-      break;
-    }
-
-    SUPPORT_OP(1);
-    if ((dashes >> i) & 1) {
-      SUPPORT_OP(1);
-      index += binom[i][k];
-      k -= 1;
-    }
-  }
-
-  return index;
-}
-
-// Returns positions of dashes given band (k) and block index
-uint64_t inv_block_idx(int n, int k, size_t index) {
-  if (k == 0)
-    return 0;
-  if (k == n)
-    return (1 << n) - 1;
-
-  if (binom[n - 1][k] <= index) {
-    SUPPORT_OP(2);
-    return (1ULL << (n - 1)) +
-           inv_block_idx(n - 1, k - 1, index - binom[n - 1][k]);
-  } else {
-    SUPPORT_OP(1);
-    return inv_block_idx(n - 1, k, index);
-  }
-}
-
-int is_dash(uint64_t dashes, int index) { return (dashes & (1UL << index)); }
-
-// Returns the index of the next smallest dash from the given index:
-// (0--00-0, 0b10)  => 0b10
-// (0--00-0, 0b100) => 0b1000
-int next_dash(uint64_t dashes, int index) {
-  while (index < 32 && !is_dash(dashes, index))
-    index += 1;
-  return index;
-}
-
-size_t block_count(int total, int dashes) {
-  if (dashes > total)
-    return 0;
-  return binom[total][dashes];
 }
 
 static inline void print_m256i(__m256i vec) {
@@ -286,7 +183,6 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     _mm_storeu_si128(curr_ptr++, dashed0123);
   }
 
-
   for (; i < body_sz; i += 256) {
     // —— First chunk ——
     vec vals0 = _mm256_loadu_si256(prev_ptr++);
@@ -339,6 +235,7 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
 static inline void merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
                                   u8 *imp, size_t bit_pow) {
+  // TODO: initialize these arrays with other init stuff
   static const u8 mask_bytes[4][32] __attribute__((aligned(32))) = {
       // bit_pow == 3
       {0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00,
@@ -515,14 +412,17 @@ static inline void merge_bit_base(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   for (size_t internal = 0; internal < body_sz; internal++) {
     size_t split_internal = (internal & mask) | ((internal & ~mask) << 1);
 
-    // split_internal = offset of internal
     size_t dashed =
         band_start[dash_n + 1] + block * body_sz + internal; // 01[-]0-
     size_t zero =
         band_start[dash_n] + bi * body_sz * 2 + split_internal; // 01[0]0-
     size_t one =
         band_start[dash_n] + bi * body_sz * 2 + split_internal + bit; // 01[1]0-
-
+    // printf("dashed: %zu\n", dashed);
+    // printf("zero: %zu\n", zero);
+    // printf("one: %zu\n", one);
+    // printf("zero value: %d\n", get(imp, zero));
+    // printf("one value: %d\n", get(imp, one));
     ALGO_OP(1);
     set(imp, dashed, get(imp, one) && get(imp, zero));
   }
@@ -686,87 +586,66 @@ static inline void remove_bit_base(u8 *maximal, u8 *implicant, int bits,
   }
 }
 
-void solve(const size_t n, uint8_t *implicant, uint8_t *maximal,
-           const bool verbose, FILE *file) {
-  init_precomp_arrays(n);
-  init_shuffle_mask();
+void print_dash_pat(u64 n, u64 dash_pat) {
+  for (int i = n - 1; i >= 0; i--) {
+    if (dash_pat >> i & 1)
+      printf("-");
+    else
+      printf("x");
+  }
+  printf("\n");
+}
 
-  const size_t c = pow3(n);
+void print_implicant(u64 n, u64 dashes, u64 body) {
+  for (int i = n - 1; i >= 0; i--) {
+    if (dashes >> i & 1)
+      printf("-");
+    else if (body >> i & 1)
+      printf("1");
+    else
+      printf("0");
+  }
+  printf("\n");
+}
 
-  TIMING_TRACK("start");
-  MEMORY_START("implicant", c);
+void print_implicants(u64 body_size, u8 *maximal, u64 dash_pat, u64 n) {
+  for (int i = 0; i < body_size; i++) {
+    if (get(maximal, i)) {
+      u64 body = i;
+      for (int j = 0; j < n; j++) {
+        if (dash_pat >> j & 1) {
+          size_t mask = (1 << j) - 1;
 
-  // Iterating through (curr) number of dashes
-  for (size_t dashes = 0; dashes < n; dashes++) {
-    TIMING_TRACK("implicant");
-    MEMORY_MARKER("dashes");
-    size_t body_size = 1 << (n - 1 - dashes);
-
-    // Iterating through positions to insert
-    for (size_t i = dashes; i < n; i++) {
-      MEMORY_MARKER("i");
-      // Iterate all combinations with the new dash at i position
-      size_t inner_block_count = block_count(i, dashes);
-      size_t bit_pow = (i - dashes);
-
-      for (size_t bi = 0; bi < inner_block_count; bi++) {
-        MEMORY_MARKER("bi");
-        size_t dashed_block = block_count(i, dashes + 1) + bi;
-        if (bit_pow <= 2 && body_size >= 32) {
-          merge_bit_low1(dashes, bi, body_size, dashed_block, implicant,
-                         bit_pow);
-        } else if (bit_pow >= 3 && bit_pow <= 6 && body_size > 4) {
-          merge_bit_low3(dashes, bi, body_size, dashed_block, implicant,
-                         bit_pow);
-        } else if (bit_pow == 7) {
-          merge_bit_low7(dashes, bi, body_size, dashed_block, implicant,
-                         bit_pow);
-        } else if (bit_pow >= 8) {
-          merge_bit_high(dashes, bi, body_size, dashed_block, implicant,
-                         bit_pow);
-        } else {
-          merge_bit_base(dashes, bi, body_size, dashed_block, implicant,
-                         bit_pow);
+          body = (body & mask) | ((body & ~mask) << 1);
         }
       }
+      printf("Implicant: ");
+      print_implicant(n, dash_pat, body);
+      continue;
     }
   }
-  MEMORY_DONE("implicant");
+}
 
-  MEMORY_START("maximal", c);
-  // Current dashes (band)
-  for (size_t dashes = 0; dashes < n + 1; dashes++) {
-    TIMING_TRACK("maximal");
-    size_t blocks = binom[n][dashes];
-    int bits = (n - dashes);
-    size_t body_size = 1 << (n - dashes);
-
-    size_t band_size = body_size * blocks;
-    size_t index = 0;
-
-    // Going through blocks
-    if (band_start[dashes] % 256 == 0 && bits >= 8) {
-      remove_bit_u256(maximal, implicant, bits, &index, band_size, dashes);
+void print_array(u8 *arr, size_t size) {
+  for (size_t i = 0; i < size; i++) {
+    if (!get(arr, i))
+      continue;
+    for (size_t j = 0; j < 4; j++) {
+      printf("%ld", i >> (3 - j) & 1);
     }
-
-    if (band_start[dashes] % 64 == 0 && bits >= 6) {
-      remove_bit_u64(maximal, implicant, bits, &index, band_size, dashes);
-    }
-
-    // Finer grained optimized.
-    if (band_start[dashes] % 8 == 0 && bits >= 3) {
-      remove_bit_u8(maximal, implicant, bits, &index, band_size, dashes);
-    }
-
-    // Clean up
-    remove_bit_base(maximal, implicant, bits, &index, band_size, dashes);
+    printf(": | ");
+    if (get(arr, i))
+      printf("1");
+    else
+      printf("0");
+    printf("\n");
   }
+  printf("\n");
+}
 
-  MEMORY_DONE("maximal");
-
-  size_t byte_count = (pow3(n) + 7) / 8; // ceil to full bytes
+void flush(const size_t body_size, uint8_t *maximal, FILE *file) {
+  size_t byte_count = (body_size + 7) / 8;
   size_t total_written = 0;
-
   while (total_written < byte_count) {
     size_t written =
         fwrite(maximal + total_written, 1, byte_count - total_written, file);
@@ -776,6 +655,66 @@ void solve(const size_t n, uint8_t *implicant, uint8_t *maximal,
     }
     total_written += written;
   }
+}
 
-  TIMING_TRACK("maximal done");
+void solve_rec(const size_t n, uint8_t *implicant, uint8_t *maximal,
+               const u64 prev_dash_pat, const int idx, size_t body_size,
+               const u64 dashes, const bool verbose, FILE *file) {
+  if (dashes == n)
+    printf("%p\n", implicant + body_size / 8);
+  // remove non maximal
+  int bits = (n - dashes);
+  size_t index = 0;
+  if (band_start[dashes] % 256 == 0 && bits >= 8) {
+    remove_bit_u256(maximal, implicant, bits, &index, body_size, dashes);
+  }
+  if (band_start[dashes] % 64 == 0 && bits >= 6) {
+    remove_bit_u64(maximal, implicant, bits, &index, body_size, dashes);
+  }
+  if (band_start[dashes] % 8 == 0 && bits >= 3) {
+    remove_bit_u8(maximal, implicant, bits, &index, body_size, dashes);
+  }
+  remove_bit_base(maximal, implicant, bits, &index, body_size, dashes);
+
+  flush(body_size, maximal, file);
+
+  // recursively merge
+  if (idx < 0)
+    return;
+  size_t dashed_block = 2, bi = 0;
+  for (int i = idx; i >= 0; i--) {
+    u64 dash_pat = prev_dash_pat | (1ULL << i);
+    if (i <= 2 && body_size / 2 >= 8) {
+      merge_bit_low1(0, 0, body_size / 2, 2, implicant, i);
+    } else if (i >= 3 && i <= 6 && body_size / 2 > 4) {
+      merge_bit_low3(0, 0, body_size / 2, 2, implicant, i);
+    } else if (i == 7) {
+      merge_bit_low7(0, 0, body_size / 2, 2, implicant, i);
+    } else if (i >= 8) {
+      merge_bit_high(0, 0, body_size / 2, 2, implicant, i);
+    } else {
+      merge_bit_base(0, 0, body_size / 2, 2, implicant, i);
+    }
+    solve_rec(n, implicant + body_size / 8, maximal, dash_pat, i - 1,
+              body_size / 2, dashes + 1, verbose, file);
+  }
+}
+
+void solve(const size_t n, uint8_t *implicant, uint8_t *maximal,
+           const bool verbose, FILE *file) {
+  init_precomp_arrays(n);
+  init_shuffle_mask();
+
+  TIMING_TRACK("start");
+
+  u64 curr_dash_pat = 0;
+  int idx = n - 1;
+  size_t body_size = 1ULL << n;
+  u64 dashes = 0;
+
+  solve_rec(n, implicant, maximal, curr_dash_pat, idx, body_size, dashes,
+            verbose, file);
+
+  free(band_start);
+  TIMING_TRACK("done");
 }

@@ -4,6 +4,7 @@
 #include <cassert>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 
 extern "C" {
 #include "../header/solver_small_mem.h"
@@ -12,34 +13,48 @@ extern "C" {
 const size_t min_n = 0;
 const size_t max_n = 64;
 
-static uint64_t inv_block_idx(int n, int k, size_t index) {
-  if (k == 0)
-    return 0;
-  if (k == n)
-    return (1 << n) - 1;
-
-  if (binom[n - 1][k] <= index) {
-    return (1ULL << (n - 1)) +
-           inv_block_idx(n - 1, k - 1, index - binom[n - 1][k]);
-  } else {
-    return inv_block_idx(n - 1, k, index);
-  }
+static inline bool get(uint8_t *arr, size_t i) {
+  size_t id = i / 8;
+  size_t offset = i % 8;
+  return 1 & (arr[id] >> offset);
 }
 
-static uni_implicant inv_idx(int n, int k, size_t index) {
-  size_t body_size = 1 << (n - k);
-  uint64_t dashes = inv_block_idx(n, k, index / body_size);
-  uint64_t body = index % body_size;
+void read_rec(std::vector<uni_implicant> &implicants, const size_t n,
+              uint8_t *maximal, const uint64_t prev_dash_pat, const int idx,
+              const size_t body_size, const uint64_t dashes, FILE *file) {
+  size_t byte_count = (body_size + 7) / 8;
+  size_t total_written = 0;
+  while (total_written < byte_count) {
+    size_t read =
+        fread(maximal + total_written, 1, byte_count - total_written, file);
+    if (read == 0) {
+      perror("fwrite failed");
+      break;
+    }
+    total_written += read;
+  }
 
-  for (int i = 0; i < n; i++) {
-    if (dashes >> i & 1) {
-      size_t mask = (1 << i) - 1;
+  for (int i = 0; i < body_size; i++) {
+    if (get(maximal, i)) {
+      uint64_t body = i;
+      for (int j = 0; j < n; j++) {
+        if (prev_dash_pat >> j & 1) {
+          size_t mask = (1 << j) - 1;
 
-      body = (body & mask) | ((body & ~mask) << 1);
+          body = (body & mask) | ((body & ~mask) << 1);
+        }
+      }
+      implicants.push_back({.vars = body, .dashes = prev_dash_pat});
     }
   }
 
-  return {.vars = body, .dashes = dashes};
+  if (idx < 0)
+    return;
+  for (int i = idx; i >= 0; i--) {
+    uint64_t dash_pat = prev_dash_pat | (1ULL << i);
+    read_rec(implicants, n, maximal, dash_pat, i - 1, body_size / 2, dashes + 1,
+             file);
+  }
 }
 
 run_result run_solve(const size_t n, const std::vector<bool> &f,
@@ -49,7 +64,7 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
   const size_t c = 1 << n;
   assert(f.size() == c);
 
-  const size_t byte_count = (std::pow(3, n) + 8 - 1) / 8;
+  const size_t byte_count = std::max(1ULL, 3 * (1ULL << (n)) / 8);
 
   std::vector<uint8_t> input(byte_count, 0);
   for (size_t v = 0; v < c; v++) {
@@ -58,13 +73,10 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
     }
   }
 
-  FILE *file = fopen("data.bin", "wb+"); // Changed "rwb" to "wb+"
-
-  if (file == NULL) { // It's good practice to check if fopen succeeded
+  FILE *file = fopen("data.bin", "wb+"); 
+  if (file == NULL) { 
     perror("Failed to open data.bin");
-    // Handle error appropriately, e.g., return or throw
-    // For now, let's assume it won't fail for this example,
-    // but in production code, this is crucial.
+    exit(1);
   }
 
   uint8_t *output = (uint8_t *)calloc(byte_count, sizeof(uint8_t));
@@ -77,42 +89,23 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
 
   const auto time_end = std::chrono::high_resolution_clock::now();
 
-  init_precomp_arrays(n);
-
   std::vector<uni_implicant> implicants;
 
   if (!just_time) {
-
-    // read the result from a file
-    rewind(file); // Set file position to the beginning for reading
-    size_t total = 0;
-    while (total < byte_count) {
-      size_t n = fread(output + total, sizeof(uint8_t), byte_count - total, file);
-      if (n == 0) {
-        if (feof(file))
-          break;
-        if (ferror(file)) {
-          perror("fread failed");
-          break;
-        }
-      }
-      total += n;
-    }
-
-    for (size_t dash_count = 0; dash_count <= n; dash_count++) {
-      const size_t start_impl_idx = band_start[dash_count];
-      const size_t end_impl_idx = band_start[dash_count + 1];
-      for (size_t impl_idx = start_impl_idx; impl_idx < end_impl_idx;
-           impl_idx++) {
-        if (output[impl_idx / 8] & (1 << (impl_idx % 8))) {
-          implicants.push_back(
-              inv_idx(n, dash_count, impl_idx - start_impl_idx));
-        }
-      }
-    }
+    // read the result from the file
+    rewind(file);
+    uint64_t curr_dash_pat = 0;
+    int idx = n - 1;
+    size_t body_size = 1ULL << n;
+    uint64_t dashes = 0;
+    read_rec(implicants, n, output, curr_dash_pat, idx, body_size, dashes,
+             file);
   }
 
+  free(output);
   fclose(file);
+  std::filesystem::remove("data.bin");
+
   return {.implicants = implicants,
           .time_taken = time_end - time_start,
           .cycles_taken = end};
