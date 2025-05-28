@@ -15,7 +15,7 @@ beta = 14.7368
 pi = 4
 pi_vec = 256 * 3
 start_n = 5
-colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
+colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta", "darkslategrey"]
 
 core = 0
 if temp := psutil.cpu_count(logical=False):
@@ -112,8 +112,8 @@ def get_data(
         a_arr.sort()
         b_arr.sort()
         mid = len(a_arr) // 2
-        a_med = a_arr[mid]
-        b_med = b_arr[mid]
+        a_med = a_arr[mid] if len(a_arr) % 2 else (a_arr[mid - 1] + a_arr[mid]) / 2
+        b_med = b_arr[mid] if len(b_arr) % 2 else (b_arr[mid - 1] + b_arr[mid]) / 2
 
         if binary_type == "cost":
             res.append(a_med)
@@ -232,7 +232,6 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[str], max_n: in
 
     # Plot each implementation
     i = 0
-    colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta", "darkslategrey"]
     lines = []
     for impl in impls:
         runtimes = [1e-9 * x for x in all_runtimes[impl]]
@@ -314,7 +313,6 @@ def plot_performance(
 
     # Plot each implementation
     i = 0
-    colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta"]
     lines = []
     for impl in impls:
         performances = all_performances[impl]
