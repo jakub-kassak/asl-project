@@ -504,6 +504,58 @@ def plot_roofline(
     )
 
 
+def plot_ops(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
+    ax = init_plot()
+    # Set labels
+    ax.xaxis.label.set(text="Input Size (n)", size=8)
+    ax.yaxis.label.set(
+        text="Ryzen 7600 @ 3.8 GHz; compiled with gcc 13.3.0\nOperations",
+        rotation="horizontal",
+        ha="left",
+        size=8,
+    )
+    ax.yaxis.set_label_coords(-0.045, 1.0)
+
+    # Set ticks & horizontal lines
+    ax.set_yscale("log", base=10)
+    ax.minorticks_off()
+    inputs = [x for x in range(start_n, max_n + 1)]
+    y_ticks = [10**x for x in range(0, 13)]
+    ax.xaxis.set_ticks(inputs)
+    ax.yaxis.set_ticks(y_ticks)
+    ax.tick_params(axis="x", labelsize=6)
+    ax.tick_params(axis="y", labelsize=6)
+
+    for y_tick in y_ticks:
+        ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=0.5)
+
+    # Plot each implementation
+    i = 0
+    lines = []
+    for impl in impls:
+        ops = [x for x in all_ops[impl["impl"]]]
+        (line,) = ax.plot(
+            inputs[: impl["n"] - start_n + 1],
+            ops,
+            c=colors[i % len(colors)],
+            ls="solid",
+            marker="o",
+            markersize=3,
+            label=f"{impl["impl"]}-{impl["d"]}",
+        )
+        lines.append(line)
+        i += 1
+
+    ax.legend(
+        handles=lines,
+        loc="upper center",
+        facecolor="none",
+        edgecolor="none",
+        ncol=get_plot_cols(len(lines)),
+        fontsize=6,
+    )
+
+
 def save_plot(plot_type, name):
     file_name = f"plot_{name}_{plot_type}.png"
     plt.savefig(
@@ -562,7 +614,7 @@ Examples:
         "--type",
         dest="plot_type",
         default="all",
-        choices=("all", "runtime", "performance", "roofline"),
+        choices=("all", "ops", "runtime", "performance", "roofline"),
     )
 
     # Impls and their flags (handled manually)
@@ -631,6 +683,7 @@ if __name__ == "__main__":
     gen_runtime = False
     gen_performance = False
     gen_roofline = False
+    gen_ops = False
 
     os.makedirs("out", exist_ok=True)
     match plot_type:
@@ -644,26 +697,32 @@ if __name__ == "__main__":
             gen_runtime = True
             gen_performance = True
             gen_roofline = True
+            gen_ops = True
+
+        case "ops":
+            ops = get_ops(impls, seed, iter)
+            gen_ops = True
+
         case "runtime":
             timings = get_timings(impls, seed, iter)
-
             runtimes = get_runtimes(timings)
             gen_runtime = True
+
         case "performance":
             ops = get_ops(impls, seed, iter)
             timings = get_timings(impls, seed, iter)
-
             performances = get_performances(ops, timings)
             gen_performance = True
+
         case "roofline":
             ops = get_ops(impls, seed, iter)
             timings = get_timings(impls, seed, iter)
-
             performances = get_performances(ops, timings)
             gen_roofline = True
+
         case _:
             print(
-                "Plot type must be either 'all', 'runtime', 'performance', or 'roofline'"
+                "Plot type must be either 'all', 'ops', 'runtime', 'performance', or 'roofline'"
             )
             exit(1)
 
@@ -673,6 +732,9 @@ if __name__ == "__main__":
         save_data(timings, "timings", output)
 
     max_n = max(impls, key=lambda impl: impl["n"])["n"]
+    if gen_ops:
+        plot_ops(ops, impls, max_n)
+        save_plot("ops", output)
     if gen_runtime:
         plot_runtime(runtimes, impls, max_n)
         save_plot("runtime", output)
