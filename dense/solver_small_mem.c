@@ -660,8 +660,6 @@ void flush(const size_t body_size, uint8_t *maximal, FILE *file) {
 void solve_rec(const size_t n, uint8_t *implicant, uint8_t *maximal,
                const u64 prev_dash_pat, const int idx, size_t body_size,
                const u64 dashes, const bool verbose, FILE *file) {
-  if (dashes == n)
-    printf("%p\n", implicant + body_size / 8);
   // remove non maximal
   int bits = (n - dashes);
   size_t index = 0;

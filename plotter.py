@@ -15,7 +15,17 @@ beta = 14.7368
 pi = 4
 pi_vec = 256 * 3
 start_n = 5
-colors = ["black", "darkred", "darkgreen", "navy", "darkmagenta", "darkslategrey"]
+colors = [
+    "black",
+    "darkred",
+    "darkgreen",
+    "navy",
+    "rebeccapurple",
+    "saddlebrown",
+    "darkgoldenrod",
+    "seagreen",
+    "steelblue",
+]
 
 core = 0
 if temp := psutil.cpu_count(logical=False):
@@ -24,9 +34,23 @@ else:
     num_cores = 1
 cores = [x for x in range(num_cores)]
 
+# Plot Global Settings
+plt.rcParams["font.family"] = "Ubuntu Mono"
+plt.rcParams["figure.dpi"] = 300
+px = 1 / plt.rcParams["figure.dpi"]  # pixel in inches
+
 
 def bold(text: str) -> str:
     return "\033[1m" + text + "\033[0m"
+
+
+def get_plot_cols(size: int):
+    if size <= 4:
+        return 4
+
+    if size % 4 < 3:
+        return 3
+    return 4
 
 
 def save_data(
@@ -50,11 +74,11 @@ def load_data(
 
 def get_data(
     binary_type: str,
+    iteration: int,
+    seed: int,
     impl: str,
     max_n: int,
-    seed: int,
     density: float,
-    iteration: int,
     run_async: bool = False,
 ) -> dict[str, list[int | tuple[int, int]]]:
     if binary_type not in ["cost", "timing"]:
@@ -123,24 +147,20 @@ def get_data(
     return {impl: res}
 
 
-def get_ops(
-    impls: list[str], max_n: int, seed: int, density: float, iter: int
-) -> dict[str, list[int]]:
+def get_ops(impls: list[dict], seed: int, iter: int) -> dict[str, list[int]]:
     ops = {}
     for impl in impls:
-        ops |= get_data("cost", impl, max_n, seed, density, iter)
+        ops |= get_data("cost", iter, seed, impl["impl"], impl["n"], impl["d"])
 
     return ops
 
 
-def get_ops_async(
-    impls: list[str], max_n: int, seed: int, density: float, iter: int
-) -> dict[str, list[int]]:
+def get_ops_async(impls: list[dict], seed: int, iter: int) -> dict[str, list[int]]:
     with ProcessPoolExecutor() as executor:
         futures = []
         for impl in impls:
             future = executor.submit(
-                get_data, "cost", impl, max_n, seed, density, iter, True
+                get_data, "cost", iter, seed, impl["impl"], impl["n"], impl["d"], True
             )
             futures.append(future)
 
@@ -151,23 +171,21 @@ def get_ops_async(
 
 
 def get_timings(
-    impls: list[str], max_n: int, seed: int, density: float, iter: int
+    impls: list[dict], seed: int, iter: int
 ) -> dict[str, list[tuple[int, int]]]:
     timings = {}
     for impl in impls:
-        timings |= get_data("timing", impl, max_n, seed, density, iter)
+        timings |= get_data("timing", iter, seed, impl["impl"], impl["n"], impl["d"])
 
     return timings
 
 
-def get_timings_async(
-    impls: list[str], max_n: int, seed: int, density: float, iter: int
-) -> dict[str, list[int]]:
+def get_timings_async(impls: list[dict], seed: int, iter: int) -> dict[str, list[int]]:
     with ProcessPoolExecutor() as executor:
         futures = []
         for impl in impls:
             future = executor.submit(
-                get_data, "timing", impl, max_n, seed, density, iter, True
+                get_data, "cost", iter, seed, impl["impl"], impl["n"], impl["d"], True
             )
             futures.append(future)
 
@@ -198,7 +216,7 @@ def get_performances(
 
 def init_plot():
     # Init (sub)plot
-    ax = plt.subplot()
+    _, ax = plt.subplots(figsize=(2100 * px, 1680 * px))
     ax.set_facecolor((0.9, 0.9, 0.9))
     ax.spines["top"].set_visible(False)
     ax.spines["left"].set_visible(False)
@@ -206,7 +224,7 @@ def init_plot():
     return ax
 
 
-def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[str], max_n: int):
+def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[dict], max_n: int):
     ax = init_plot()
     # Set labels
     ax.xaxis.label.set(text="Input Size (n)", size=8)
@@ -220,8 +238,9 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[str], max_n: in
 
     # Set ticks & horizontal lines
     ax.set_yscale("log", base=10)
+    ax.minorticks_off()
     inputs = [x for x in range(start_n, max_n + 1)]
-    y_ticks = [10**x for x in range(-6, 6)]
+    y_ticks = [10**x for x in range(-6, 5)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
     ax.tick_params(axis="x", labelsize=6)
@@ -234,15 +253,15 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[str], max_n: in
     i = 0
     lines = []
     for impl in impls:
-        runtimes = [1e-9 * x for x in all_runtimes[impl]]
+        runtimes = [1e-9 * x for x in all_runtimes[impl["impl"]]]
         (line,) = ax.plot(
-            inputs,
+            inputs[: impl["n"] - start_n + 1],
             runtimes,
             c=colors[i % len(colors)],
             ls="solid",
             marker="o",
             markersize=3,
-            label=impl,
+            label=f"{impl["impl"]}-{impl["d"]}",
         )
         lines.append(line)
         i += 1
@@ -252,13 +271,13 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[str], max_n: in
         loc="upper center",
         facecolor="none",
         edgecolor="none",
-        ncol=len(impls),
+        ncol=get_plot_cols(len(lines)),
         fontsize=6,
     )
 
 
 def plot_performance(
-    all_performances: dict[str, list[float]], impls: list[str], max_n: int
+    all_performances: dict[str, list[float]], impls: list[dict], max_n: int
 ):
     ax = init_plot()
     ax.set_yscale("log", base=2)
@@ -315,15 +334,15 @@ def plot_performance(
     i = 0
     lines = []
     for impl in impls:
-        performances = all_performances[impl]
+        performances = all_performances[impl["impl"]]
         (line,) = ax.plot(
-            inputs,
+            inputs[: impl["n"] - start_n + 1],
             performances,
             c=colors[i % len(colors)],
             ls="solid",
             marker="o",
             markersize=3,
-            label=impl,
+            label=f"{impl["impl"]}-{impl["d"]}",
         )
         lines.append(line)
         i += 1
@@ -341,7 +360,7 @@ def plot_performance(
 def plot_roofline(
     all_ops: dict[str, list[int]],
     all_performances: dict[str, list[float]],
-    impls: list[str],
+    impls: list[dict],
     max_n: int,
 ):
     ax = init_plot()
@@ -429,18 +448,18 @@ def plot_roofline(
     inputs = [n for n in range(start_n, max_n + 1)]
     lines = []
     for impl in impls:
-        performances = all_performances[impl]
-        ops = all_ops[impl]
+        performances = all_performances[impl["impl"]]
+        ops = all_ops[impl["impl"]]
         intensities = [
             (
                 ops[i]
                 / (
                     3 * 3 ** inputs[i] / 8
-                    if impl == "bands_in_block"
+                    if impl["impl"] == "bands_in_block"
                     else 4 * 3 ** (inputs[i] - 5)
                 )
             )
-            for i in range(len(inputs))
+            for i in range(len(inputs[: impl["n"] - start_n + 1]))
         ]
         (line,) = ax.plot(
             intensities,
@@ -449,7 +468,7 @@ def plot_roofline(
             marker="o",
             markersize=3,
             mew=1,
-            label=impl,
+            label=f"{impl["impl"]}-{impl["d"]}",
         )
         lines.append(line)
 
@@ -499,15 +518,45 @@ def save_plot(plot_type, name):
     print(f"Generated {plot_type} plot ({bold(file_name)})")
 
 
-if __name__ == "__main__":
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Process inputs with optional flags",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  plotter.py -s 420 -i 10 -o my_plot impl1 -n 20 impl2 -d 0.8 -n 25 impl3""",
+    )
 
-    curr_date = datetime.now().strftime("%m-%d_%H:%M")
-
-    parser = argparse.ArgumentParser()
-    parser.add_argument("-n", "--max_n", dest="max_n", default=16)
-    parser.add_argument("-s", "--seed", dest="seed", default=randbelow(1_000_000))
-    parser.add_argument("-d", "--density", dest="density", default=0.5)
-    parser.add_argument("-o", "--output", dest="output", default=curr_date)
+    # Global flags
+    parser.add_argument(
+        "-a",
+        "--async",
+        dest="run_async",
+        action="store_true",
+        default=False,
+        help="Running each implementation on different cores asynchronously (not recommended)",
+    )
+    parser.add_argument(
+        "-i",
+        "--iteration",
+        dest="iter",
+        default=5,
+        help="Iteration of runs used to take the median (default to 5)",
+    )
+    parser.add_argument(
+        "-o",
+        "--output",
+        dest="output",
+        default=curr_date,
+        help="Output file name (default to current date & time)",
+    )
+    parser.add_argument(
+        "-s",
+        "--seed",
+        dest="seed",
+        default=randbelow(1_000_000),
+        help=f"Seed for {bold("ALL")} runs",
+    )
     parser.add_argument(
         "-t",
         "--type",
@@ -515,21 +564,64 @@ if __name__ == "__main__":
         default="all",
         choices=("all", "runtime", "performance", "roofline"),
     )
+
+    # Impls and their flags (handled manually)
     parser.add_argument(
-        "-a", "--async", dest="run_async", action="store_true", default=False
+        "impls",
+        nargs=argparse.REMAINDER,
+        help="Implementations with optional -n/-d flags (default to n=16 d=0.5)",
     )
-    parser.add_argument("-i", "--iteration", dest="iter", default=5)
-    parser.add_argument("impls", nargs="+")
+
     args = parser.parse_args()
 
-    max_n = int(args.max_n)
-    seed = int(args.seed)
-    density = float(args.density)
-    output = str(args.output)
-    plot_type = str(args.plot_type)
+    # Process inputs and their flags
+    processed_impls = []
+    curr = {}
+    i = 0
+
+    while i < len(args.impls):
+        item = args.impls[i]
+
+        # Skip global flags already handled by argparse
+        if item.startswith("-") and item not in ["-n", "-d"]:
+            i += 1
+            continue
+
+        if item == "-n" or item == "--max_n":
+            if i + 1 >= len(args.impls):
+                parser.error("missing value for -n")
+            curr["n"] = int(args.impls[i + 1])
+            i += 2
+        elif item == "-d" or item == "density":
+            if i + 1 >= len(args.impls):
+                parser.error("missing value for -d")
+            curr["d"] = float(args.impls[i + 1])
+            i += 2
+        else:
+            curr["impl"] = item
+
+            # Default values
+            if "n" not in curr:
+                curr["n"] = 16
+            if "d" not in curr:
+                curr["d"] = 0.5
+
+            processed_impls.append(curr.copy())
+            curr.clear()
+            i += 1
+
+    return args, processed_impls
+
+
+if __name__ == "__main__":
+    curr_date = datetime.now().strftime("%m-%d_%H:%M")
+    args, impls = parse_args()
+
     run_async = bool(args.run_async)
     iter = int(args.iter)
-    impls = args.impls
+    output = str(args.output)
+    seed = int(args.seed)
+    plot_type = str(args.plot_type)
 
     ops = {}
     timings = {}
@@ -543,8 +635,8 @@ if __name__ == "__main__":
     os.makedirs("out", exist_ok=True)
     match plot_type:
         case "all":
-            ops = get_ops(impls, max_n, seed, density, iter)
-            timings = get_timings(impls, max_n, seed, density, iter)
+            ops = get_ops(impls, seed, iter)
+            timings = get_timings(impls, seed, iter)
 
             runtimes = get_runtimes(timings)
             cycles = get_cycles(timings)
@@ -553,19 +645,19 @@ if __name__ == "__main__":
             gen_performance = True
             gen_roofline = True
         case "runtime":
-            timings = get_timings(impls, max_n, seed, density, iter)
+            timings = get_timings(impls, seed, iter)
 
             runtimes = get_runtimes(timings)
             gen_runtime = True
         case "performance":
-            ops = get_ops(impls, max_n, seed, density, iter)
-            timings = get_timings(impls, max_n, seed, density, iter)
+            ops = get_ops(impls, seed, iter)
+            timings = get_timings(impls, seed, iter)
 
             performances = get_performances(ops, timings)
             gen_performance = True
         case "roofline":
-            ops = get_ops(impls, max_n, seed, density, iter)
-            timings = get_timings(impls, max_n, seed, density, iter)
+            ops = get_ops(impls, seed, iter)
+            timings = get_timings(impls, seed, iter)
 
             performances = get_performances(ops, timings)
             gen_roofline = True
@@ -575,12 +667,12 @@ if __name__ == "__main__":
             )
             exit(1)
 
-    plt.rcParams["font.family"] = "Ubuntu Mono"
     if ops:
         save_data(ops, "ops", output)
     if timings:
         save_data(timings, "timings", output)
 
+    max_n = max(impls, key=lambda impl: impl["n"])["n"]
     if gen_runtime:
         plot_runtime(runtimes, impls, max_n)
         save_plot("runtime", output)
