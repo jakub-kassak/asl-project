@@ -596,6 +596,20 @@ Examples:
         help="Iteration of runs used to take the median (default to 5)",
     )
     parser.add_argument(
+        "-N",
+        "--default_n",
+        dest="default_n",
+        default=16,
+        help="Default input size (default to 16)",
+    )
+    parser.add_argument(
+        "-D",
+        "--default_d",
+        dest="default_d",
+        default=0.5,
+        help="Default density (default to 0.5)",
+    )
+    parser.add_argument(
         "-o",
         "--output",
         dest="output",
@@ -620,19 +634,21 @@ Examples:
     # Impls and their flags (handled manually)
     parser.add_argument(
         "impls",
-        nargs=argparse.REMAINDER,
-        help="Implementations with optional -n/-d flags (default to n=16 d=0.5)",
+        help="Implementations with optional -n/-d flags",
+        action="store_true",
     )
 
-    args = parser.parse_args()
+    args, unknown_args = parser.parse_known_args()
+    default_n = int(args.default_n)
+    default_d = float(args.default_d)
 
     # Process inputs and their flags
     processed_impls = []
     curr = {}
     i = 0
 
-    while i < len(args.impls):
-        item = args.impls[i]
+    while i < len(unknown_args):
+        item = unknown_args[i]
 
         # Skip global flags already handled by argparse
         if item.startswith("-") and item not in ["-n", "-d"]:
@@ -640,23 +656,23 @@ Examples:
             continue
 
         if item == "-n" or item == "--max_n":
-            if i + 1 >= len(args.impls):
+            if i + 1 >= len(unknown_args):
                 parser.error("missing value for -n")
-            curr["n"] = int(args.impls[i + 1])
+            curr["n"] = int(unknown_args[i + 1])
             i += 2
         elif item == "-d" or item == "density":
-            if i + 1 >= len(args.impls):
+            if i + 1 >= len(unknown_args):
                 parser.error("missing value for -d")
-            curr["d"] = float(args.impls[i + 1])
+            curr["d"] = float(unknown_args[i + 1])
             i += 2
         else:
             curr["impl"] = item
 
             # Default values
             if "n" not in curr:
-                curr["n"] = 16
+                curr["n"] = default_n
             if "d" not in curr:
-                curr["d"] = 0.5
+                curr["d"] = default_d
 
             processed_impls.append(curr.copy())
             curr.clear()
