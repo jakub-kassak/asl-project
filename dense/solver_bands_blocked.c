@@ -549,13 +549,7 @@ static void init_shuffle_mask() {
       0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17);
 }
 
-static inline void remove_bit_u256(u8 *maximal, u8 *implicant, int bits,
-                                   size_t *index, size_t band_size,
-                                   size_t dashes) {
-  for (; *index < band_size - 255; *index += 256) {
-    size_t actual_index = (band_start[dashes] + *index) / 8;
-    __m256i imp = _mm256_loadu_si256((__m256i *)&implicant[actual_index]);
-
+static inline __m256i remove_bit_u256_local(__m256i imp) {
     __m256i is_maximal = imp;
 
     __m256i masks[3] = {
@@ -587,20 +581,74 @@ static inline void remove_bit_u256(u8 *maximal, u8 *implicant, int bits,
     ALGO_OP(256);
     is_maximal = _mm256_andnot_si256(_mm256_permute2x128_si256(imp, imp, 0x01),
                                      is_maximal);
+    return is_maximal;
+}
 
-    for (int b = 8; b < bits; b++) {
-      size_t other_actual_index =
-          (band_start[dashes] + (*index ^ (1 << b))) / 8;
-      __m256i other_impl =
-          _mm256_loadu_si256((__m256i *)&implicant[other_actual_index]);
 
-      ALGO_OP(256);
-      is_maximal = _mm256_andnot_si256(other_impl, is_maximal);
+// At some point the overhead of recursion becomes bigger than the gains we get from locality (smallest cache sizes).
+const int cutoff = 10;
+
+// Operates on single blocks, bits is just the upper part 0 => full block.
+// maximal and implicant on on the current block.
+static inline void rec_remove_vec(u8 *maximal, u8 *implicant, int bits, size_t offset) {
+    if (bits <= cutoff) {
+        for(size_t i = 0; i < (1UL << bits); i++) {
+            size_t actual_index = (offset + i) << 5;
+    
+            __m256i imp = _mm256_loadu_si256((__m256i *)&implicant[actual_index]);
+            __m256i is_maximal = remove_bit_u256_local(imp);
+    
+            for(int b = 0; b < bits; b++) {
+                size_t other_actual_index = ((offset + i) ^ (1 << b)) << 5;
+                __m256i other_impl = _mm256_loadu_si256((__m256i *)&implicant[other_actual_index]);
+            
+                ALGO_OP(256);
+                is_maximal = _mm256_andnot_si256(other_impl, is_maximal);
+            }
+
+            _mm256_storeu_si256((__m256i *)&maximal[actual_index], is_maximal);
+        }    
+        return;
+    }
+    
+    rec_remove_vec(maximal, implicant, bits-1, offset);
+    rec_remove_vec(maximal, implicant, bits-1, offset ^ (1 << (bits - 1)));
+
+    size_t other_offset = offset ^ (1 << (bits - 1));
+    for(size_t i = 0; i < 1UL<<(bits-1); i++) {
+        size_t actual_index = (offset + i) << 5;
+        size_t other_index = (other_offset + i) << 5;
+        
+        __m256i other_impl = _mm256_loadu_si256((__m256i *)&implicant[other_index]);
+        __m256i is_maximal = _mm256_loadu_si256((__m256i *)&maximal[actual_index]);
+
+        ALGO_OP(256);
+        is_maximal = _mm256_andnot_si256(other_impl, is_maximal);
+        _mm256_storeu_si256((__m256i *)&maximal[actual_index], is_maximal);
     }
 
-    ALGO_OP(256);
-    _mm256_storeu_si256((__m256i *)&maximal[actual_index], is_maximal);
-  }
+    // Also resolve in other direction.
+    for(size_t i = 0; i < 1UL<<(bits-1); i++) {
+        size_t actual_index = (other_offset + i) << 5;
+        size_t other_index = (offset + i) << 5;
+        
+        __m256i other_impl = _mm256_loadu_si256((__m256i *)&implicant[other_index]);
+        __m256i is_maximal = _mm256_loadu_si256((__m256i *)&maximal[actual_index]);
+
+        ALGO_OP(256);
+        is_maximal = _mm256_andnot_si256(other_impl, is_maximal);
+        _mm256_storeu_si256((__m256i *)&maximal[actual_index], is_maximal);
+    }
+}
+
+// Assumes that bits >= 8.
+static inline void remove_bit_u256(u8 *maximal, u8 *implicant, int bits,
+                                   size_t *index, size_t band_size,
+                                   size_t dashes) {
+    for (; *index < band_size; *index += 1<<bits) {
+        size_t actual_index = (band_start[dashes] + *index) / 8;
+        rec_remove_vec(&maximal[actual_index], &implicant[actual_index], bits - 8, 0);
+    }
 }
 
 static inline void remove_bit_u64(u8 *maximal, u8 *implicant, int bits,
