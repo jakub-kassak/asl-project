@@ -1,14 +1,14 @@
-#include <immintrin.h>
-
 #include "../cost.h"
 #include "../header/solver_small_mem2.h"
 #include "../memory.h"
 #include "../timing.h"
 #include "../tsc_x86.h"
 #include "../utils/utils.h"
+#include <assert.h>
+#include <immintrin.h>
 
 /**
- * Based on `solver_bands_in_bits.c`
+ * Based on `solver_small_mem2.c`
  *
  * Change: switching from not_implicant to implicant
  */
@@ -690,28 +690,46 @@ void flush(const size_t body_size, const u64 dash_pattern,
   }
 }
 
+bool remove_bit(u8 *maxs, u8 *imps, size_t body_size, u64 dashes, u64 bits) {
+  bool any_maximal = false;
+  size_t index = 0;
+  if (body_size > (1ULL << 14)) {
+    u8 *maxs2 = maxs + body_size / 16;
+    u8 *imps2 = imps + body_size / 16;
+    any_maximal |= remove_bit(maxs, imps, body_size / 2, dashes, bits - 1);
+    any_maximal |= remove_bit(maxs2, imps2, body_size / 2, dashes, bits - 1);
+    vec any_maximal_vec = _mm256_setzero_si256();
+    #pragma unroll 4
+    for (int i = 0; i < body_size; i += 256) {
+      size_t other_actual_index = ((i ^ (1 << bits - 1))) / 8;
+      __m256i other_impl =
+          _mm256_loadu_si256((__m256i *)&imps[other_actual_index]);
+      __m256i this_max = _mm256_loadu_si256((__m256i *)&maxs[i / 8]);
+
+      ALGO_OP(256);
+      __m256i this_max2 = _mm256_andnot_si256(other_impl, this_max);
+      _mm256_storeu_si256((__m256i *)&maxs[i / 8], this_max2);
+      any_maximal_vec = _mm256_or_si256(any_maximal_vec, this_max2);
+    }
+    any_maximal |= !_mm256_testz_si256(any_maximal_vec, any_maximal_vec);
+  } else if (body_size >= 256) {
+    any_maximal |= remove_bit_u256(maxs, imps, bits, &index, body_size, dashes);
+  } else if (body_size >= 64) {
+    any_maximal |= remove_bit_u64(maxs, imps, bits, &index, body_size, dashes);
+  } else if (body_size >= 8) {
+    any_maximal |= remove_bit_u8(maxs, imps, bits, &index, body_size, dashes);
+  } else
+    any_maximal |= remove_bit_base(maxs, imps, bits, &index, body_size, dashes);
+  return any_maximal;
+}
+
 void solve_rec(const size_t n, uint8_t *implicant, uint8_t *maximal,
                const u64 prev_dash_pat, const int idx, size_t body_size,
                const u64 dashes, const bool verbose, FILE *f_data,
                FILE *f_header) {
   // remove non maximal
   int bits = (n - dashes);
-  size_t index = 0;
-  bool any_maximal = false;
-  if (band_start[dashes] % 256 == 0 && bits >= 8) {
-    any_maximal |=
-        remove_bit_u256(maximal, implicant, bits, &index, body_size, dashes);
-  }
-  if (band_start[dashes] % 64 == 0 && bits >= 6) {
-    any_maximal |=
-        remove_bit_u64(maximal, implicant, bits, &index, body_size, dashes);
-  }
-  if (band_start[dashes] % 8 == 0 && bits >= 3) {
-    any_maximal |=
-        remove_bit_u8(maximal, implicant, bits, &index, body_size, dashes);
-  }
-  any_maximal |=
-      remove_bit_base(maximal, implicant, bits, &index, body_size, dashes);
+  bool any_maximal = remove_bit(maximal, implicant, body_size, dashes, bits);
 
   if (any_maximal)
     flush(body_size, prev_dash_pat, maximal, f_data, f_header);
