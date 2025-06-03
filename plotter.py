@@ -21,12 +21,13 @@ colors = [
     "darkgreen",
     "navy",
     "rebeccapurple",
-    "saddlebrown",
+    # "saddlebrown",
     "darkgoldenrod",
     "seagreen",
     "steelblue",
 ]
 
+# For Async
 core = 0
 if temp := psutil.cpu_count(logical=False):
     num_cores = temp
@@ -34,7 +35,7 @@ else:
     num_cores = 1
 cores = [x for x in range(num_cores)]
 
-# Plot Global Settings
+# Plot Settings
 plt.rcParams["font.family"] = "Ubuntu Mono"
 plt.rcParams["figure.dpi"] = 300
 px = 1 / plt.rcParams["figure.dpi"]  # pixel in inches
@@ -352,7 +353,7 @@ def plot_performance(
         loc="upper center",
         facecolor="none",
         edgecolor="none",
-        ncol=len(impls),
+        ncol=get_plot_cols(len(lines)),
         fontsize=6,
     )
 
@@ -499,7 +500,7 @@ def plot_roofline(
         loc="upper center",
         facecolor="none",
         edgecolor="none",
-        ncol=len(impls),
+        ncol=get_plot_cols(len(impls)),
         fontsize=6,
     )
 
