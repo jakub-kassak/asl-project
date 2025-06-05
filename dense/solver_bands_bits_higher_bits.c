@@ -1,6 +1,3 @@
-// build directive: DO NOT COMPILE
-// This solver has UB. Check by running after compilation with -fsanitize=undefined.
-
 #include "../cost.h"
 #include "../header/solver_bands_bits.h"
 #include "../memory.h"
@@ -133,9 +130,8 @@ size_t block_count(int total, int dashes) {
 }
 
 static inline void merge_bit_high(uint8_t *not_implicant, size_t n,
-                                  size_t dashes, size_t dashed_bs,
-                                  size_t i, size_t bi,
-                                  size_t dashed_block) {
+                                  size_t dashes, size_t dashed_bs, size_t i,
+                                  size_t bi, size_t dashed_block) {
 
   size_t inner_offset = 1 << (i - dashes);
   size_t outer_offset = inner_offset * 2;
@@ -144,9 +140,8 @@ static inline void merge_bit_high(uint8_t *not_implicant, size_t n,
     // Loop through bits after i (inner body)
     for (int k = 0; k < 1 << (i - dashes - 8); k++) {
       // Calculating indices
-      size_t dashed_index = band_start[dashes + 1] +
-                              dashed_block * dashed_bs + j * inner_offset +
-                              k * 256;
+      size_t dashed_index = band_start[dashes + 1] + dashed_block * dashed_bs +
+                            j * inner_offset + k * 256;
       size_t zero_index =
           band_start[dashes] + bi * dashed_bs * 2 + k * 256 + j * outer_offset;
       size_t one_index = zero_index + inner_offset;
@@ -177,10 +172,11 @@ static inline void remove_bit_high(uint8_t *not_maximal, uint8_t *not_implicant,
     // Loop through bits after i (inner body)
     for (int k = 0; k < 1 << (i - rhs_dashes - 8); k++) {
       // Calculating indices
-      size_t dashed_index =
-          band_start[total_dashes] + bi * dashed_bs + k * 256 + j * inner_offset;
-      size_t zero_index = band_start[total_dashes - 1] + sub_block * dashed_bs * 2 +
-                            k * 256 + j * outer_offset;
+      size_t dashed_index = band_start[total_dashes] + bi * dashed_bs +
+                            k * 256 + j * inner_offset;
+      size_t zero_index = band_start[total_dashes - 1] +
+                          sub_block * dashed_bs * 2 + k * 256 +
+                          j * outer_offset;
       size_t one_index = zero_index + inner_offset;
 
       // Getting dashed term
@@ -290,7 +286,7 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
             block_idx(n, dash_pattern ^ (1 << removed_dash_index));
         size_t bit = 1ULL << (removed_dash_index - i);
         size_t mask = bit - 1;
-        
+
         if (removed_dash_index - i >= 8) {
           remove_bit_high(not_maximal, not_implicant, n, dashes, body_size, bi,
                           removed_dash_index, sub_block, i);

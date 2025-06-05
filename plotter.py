@@ -1,4 +1,5 @@
 import matplotlib.pyplot as plt
+import matplotlib.ticker as ticker
 import numpy as np
 import argparse
 import os
@@ -13,7 +14,7 @@ from subprocess import Popen, PIPE
 # Defining global variables
 beta = 14.7368
 pi = 4
-pi_vec = 256 * 3
+pi_vec = 256 * 3 * 2
 start_n = 5
 colors = [
     "black",
@@ -46,12 +47,35 @@ def bold(text: str) -> str:
 
 
 def get_plot_cols(size: int):
-    if size <= 4:
-        return 4
+    # if size <= 3:
+    #     return 3
 
-    if size % 4 < 3:
-        return 3
-    return 4
+    # if size % 4 < 3:
+    #     return 3
+    # return 4
+    return 3
+
+
+def _get_memory(impl: str, n: int):
+    match impl:
+        case _ if impl in ["base", "u64_lattice_bit_ops_reuse"]:
+            return 4 * 3 ** (n - 5)
+        case _ if impl in [
+            "positive_bands",
+            "positive_bands_opt_bit1",
+            "bands_in_block",
+            "bands_blocked",
+            "bands_aligned",
+        ]:
+            return 3 * 3**n / 8
+        case _ if impl in ["small_mem", "small_mem2", "small_mem_blocked"]:
+            return 3 * 2**n / 8
+        case _:
+            return 3 * 3**n
+
+
+def get_intensities(impl: str, ops: list[int], max_n: int):
+    return [ops[i] / _get_memory(impl, i + start_n) for i in range(max_n - start_n + 1)]
 
 
 def save_data(
@@ -241,7 +265,7 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[dict], max_n: i
     ax.set_yscale("log", base=10)
     ax.minorticks_off()
     inputs = [x for x in range(start_n, max_n + 1)]
-    y_ticks = [10**x for x in range(-6, 5)]
+    y_ticks = [10**x for x in range(-7, 5)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
     ax.tick_params(axis="x", labelsize=6)
@@ -296,7 +320,7 @@ def plot_performance(
 
     # Set ticks & horizontal lines
     inputs = [x for x in range(start_n, max_n + 1)]
-    y_ticks = [2**x for x in range(-4, 11)]
+    y_ticks = [2**x for x in range(-5, 13)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
     ax.tick_params(axis="x", labelsize=6)
@@ -308,22 +332,22 @@ def plot_performance(
     # ========================= BOUNDS ========================= #
 
     # Plot scalar theoretical upper bound
-    ax.axhline(y=pi, color="#666", linestyle="--", linewidth=0.75)
+    ax.axhline(y=pi, color="#666", linestyle="--", linewidth=0.75, alpha=0.75)
     ax.annotate(
         text=r"$\pi$" + f": {pi} ops/cycle",
-        xy=(inputs[0], pi * 0.95),
-        ha="left",
+        xy=(inputs[-1], pi * 0.95),
+        ha="right",
         va="top",
         color="#666",
         size=6,
     )
 
     # Plot vector theoretical upper bound
-    ax.axhline(y=pi_vec, color="#666", linestyle="--", linewidth=0.75)
+    ax.axhline(y=pi_vec, color="#666", linestyle="--", linewidth=0.75, alpha=0.75)
     ax.annotate(
         text=r"$\pi_{vec}$" + f": {pi_vec} ops/cycle",
-        xy=(inputs[0], pi_vec * 0.95),
-        ha="left",
+        xy=(inputs[-1], pi_vec * 0.95),
+        ha="right",
         va="top",
         color="#666",
         size=6,
@@ -362,7 +386,6 @@ def plot_roofline(
     all_ops: dict[str, list[int]],
     all_performances: dict[str, list[float]],
     impls: list[dict],
-    max_n: int,
 ):
     ax = init_plot()
     # Set labels
@@ -382,86 +405,28 @@ def plot_roofline(
     ax.set_xscale("log", base=2)
     ax.set_yscale("log", base=2)
 
-    # Set ticks & grids
-    x_ticks = [2**x for x in range(0, 12)]
-    y_ticks = [2**x for x in range(-4, 12)]
+    # ========================= TICKS ========================= #
 
-    ax.xaxis.set_ticks(x_ticks)
+    locator = ticker.LogLocator(base=2, subs=(1.0,), numticks=1000)
+    ax.xaxis.set_major_locator(locator)
+
+    y_ticks = [2**x for x in range(-5, 13)]
     ax.yaxis.set_ticks(y_ticks)
-
-    for x in x_ticks:
-        ax.axvline(x=x, ls="-", lw=0.5, c="white")
     for y in y_ticks:
         ax.axhline(y=y, ls="-", lw=0.5, c="white")
 
     ax.tick_params(axis="x", labelsize=8)
     ax.tick_params(axis="y", labelsize=8)
-
-    # ========================= BOUNDS ========================= #
-
-    # Scalar perf bound
-    ax.axhline(y=pi, lw=0.75, c="#666", ls="--")
-    ax.annotate(
-        xy=(x_ticks[0], pi - 0.2),
-        text=r"$\pi$" + f": {pi} ops/cycle",
-        size=6,
-        ha="left",
-        va="top",
-        c="#666",
-    )
-
-    # Vector perf bound
-    ax.axhline(y=pi_vec, lw=0.75, c="#666", ls="--")
-    ax.annotate(
-        xy=(x_ticks[0], pi_vec + 60),
-        text=r"$\pi_{vec}$" + f": {pi_vec} ops/cycle",
-        size=6,
-        ha="left",
-        va="bottom",
-        c="#666",
-    )
-
-    # Membw bound
-    p0 = (0, 0)
-    p1 = (1, beta)
-    angle_data = np.degrees(np.arctan2(p1[1] - p0[0], p1[0] - p0[0]))
-    angle = ax.transData.transform_angles(
-        np.array((angle_data,)),
-        np.array([x_ticks[0], x_ticks[0] * beta]).reshape((1, 2)),
-    )[0]
-    ax.plot([0, y_ticks[-1] / beta], [0, y_ticks[-1]], lw=0.75, c="#666", ls="--")
-    ax.annotate(
-        xy=(x_ticks[0], x_ticks[0] * beta),
-        xytext=(x_ticks[0], 1),
-        text=r"$\pi_{membw}$: $P \leq \beta I$",
-        size=6,
-        ha="left",
-        va="bottom",
-        c="#666",
-        textcoords="offset points",
-        rotation=angle,
-        rotation_mode="anchor",
-    )
+    ax.grid(True, linestyle="-", c="white", lw=0.5, zorder=10)
 
     # ========================= PLOT ========================= #
 
     i = 0
-    inputs = [n for n in range(start_n, max_n + 1)]
     lines = []
     for impl in impls:
         performances = all_performances[impl["impl"]]
         ops = all_ops[impl["impl"]]
-        intensities = [
-            (
-                ops[i]
-                / (
-                    3 * 3 ** inputs[i] / 8
-                    if impl["impl"] == "bands_in_block"
-                    else 4 * 3 ** (inputs[i] - 5)
-                )
-            )
-            for i in range(len(inputs[: impl["n"] - start_n + 1]))
-        ]
+        intensities = get_intensities(impl["impl"], ops, impl["n"])
         (line,) = ax.plot(
             intensities,
             performances,
@@ -477,7 +442,7 @@ def plot_roofline(
         ax.annotate(
             xy=(intensities[0], performances[0]),
             xytext=(intensities[0], performances[0] * 0.9),
-            text=f"{inputs[0]}",
+            text=str(start_n),
             size=6,
             va="top",
             ha="center",
@@ -486,7 +451,7 @@ def plot_roofline(
         ax.annotate(
             xy=(intensities[-1], performances[-1]),
             xytext=(intensities[-1], performances[-1] * 1.1),
-            text=f"{inputs[-1]}",
+            text=f"{impl["n"]}",
             size=6,
             va="bottom",
             ha="center",
@@ -502,6 +467,57 @@ def plot_roofline(
         edgecolor="none",
         ncol=get_plot_cols(len(impls)),
         fontsize=6,
+    )
+
+    # ========================= BOUNDS ========================= #
+
+    current_xlim = ax.get_xlim()
+    start_power = np.floor(np.log2(current_xlim[0]) - 1e-9)
+    end_power = np.ceil(np.log2(current_xlim[1]) + 1e-9)
+    ax.set_xlim(2**start_power, 2**end_power)
+
+    # Scalar perf bound
+    ax.axhline(y=pi, lw=0.75, c="#666", ls="--", alpha=0.75)
+    ax.annotate(
+        xy=(2**end_power * 0.9, pi - 0.2),
+        text=r"$\pi$" + f": {pi} ops/cycle",
+        size=6,
+        ha="right",
+        va="top",
+        c="#666",
+    )
+
+    # Vector perf bound
+    ax.axhline(y=pi_vec, lw=0.75, c="#666", ls="--", alpha=0.75)
+    ax.annotate(
+        xy=(2**end_power * 0.9, pi_vec + 60),
+        text=r"$\pi_{vec}$" + f": {pi_vec} ops/cycle",
+        size=6,
+        ha="right",
+        va="bottom",
+        c="#666",
+    )
+
+    # Membw bound
+    p0 = (0, 0)
+    p1 = (1, beta)
+    angle_data = np.degrees(np.arctan2(p1[1] - p0[0], p1[0] - p0[0]))
+    angle = ax.transData.transform_angles(
+        np.array((angle_data,)),
+        np.array([2**start_power, 2**start_power * beta]).reshape((1, 2)),
+    )[0]
+    ax.plot([0, 2**11.5 / beta], [0, 2**11.5], lw=0.75, c="#666", ls="--", alpha=0.75)
+    ax.annotate(
+        xy=(2**start_power, 2**start_power * beta),
+        xytext=(2**start_power, 5),
+        text=r"$\pi_{membw}$: $P \leq \beta I$",
+        size=6,
+        ha="left",
+        va="top",
+        c="#666",
+        textcoords="offset points",
+        rotation=angle,
+        rotation_mode="anchor",
     )
 
 
@@ -521,7 +537,7 @@ def plot_ops(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
     ax.set_yscale("log", base=10)
     ax.minorticks_off()
     inputs = [x for x in range(start_n, max_n + 1)]
-    y_ticks = [10**x for x in range(0, 13)]
+    y_ticks = [10**x for x in range(2, 15)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
     ax.tick_params(axis="x", labelsize=6)
@@ -759,7 +775,7 @@ if __name__ == "__main__":
         plot_performance(performances, impls, max_n)
         save_plot("performance", output)
     if gen_roofline:
-        plot_roofline(ops, performances, impls, max_n)
+        plot_roofline(ops, performances, impls)
         save_plot("roofline", output)
 
     print("Exiting script...")
