@@ -261,7 +261,7 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   if (body_sz == 128) {
     // load
-    vec vals = _mm256_loadu_si256(prev_ptr++);
+    vec vals = _mm256_load_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
     vec part2 = _mm256_srli_epi64(_mm256_andnot_si256(mask, vals), bit);
@@ -284,13 +284,13 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
     // store
     size_t curr_id = band_start[dash_n + 1] + block * body_sz + i; // 01-0-
-    _mm_storeu_si128(curr_ptr++, dashed0123);
+    _mm_store_si128(curr_ptr++, dashed0123);
   }
 
 
   for (; i < body_sz; i += 256) {
     // —— First chunk ——
-    vec vals0 = _mm256_loadu_si256(prev_ptr++);
+    vec vals0 = _mm256_load_si256(prev_ptr++);
     vec part10 = _mm256_and_si256(vals0, mask);
     vec part20 = _mm256_srli_epi64(_mm256_andnot_si256(mask, vals0), bit);
     vec dashed_holed0 = _mm256_and_si256(part10, part20);
@@ -310,7 +310,7 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     __m128i out0 = _mm_set_epi64x(dash23, dash01);
 
     // —— Second chunk ——
-    vec vals1 = _mm256_loadu_si256(prev_ptr++);
+    vec vals1 = _mm256_load_si256(prev_ptr++);
     vec part11 = _mm256_and_si256(vals1, mask);
     vec part21 = _mm256_srli_epi64(_mm256_andnot_si256(mask, vals1), bit);
     vec dashed_holed1 = _mm256_and_si256(part11, part21);
@@ -332,9 +332,9 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     // —— Combined store for both chunks ——
     size_t base_idx = band_start[dash_n + 1] + block * body_sz + i;
     // store first 128-bit
-    _mm_storeu_si128(curr_ptr++, out0);
+    _mm_store_si128(curr_ptr++, out0);
     // store second 128-bit
-    _mm_storeu_si128(curr_ptr++, out1);
+    _mm_store_si128(curr_ptr++, out1);
   }
 }
 
@@ -398,10 +398,11 @@ static inline void merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
       {8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7,
        8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7},
   };
-  vec rshift = _mm256_loadu_si256((vec *)&shift_right[bit_pow - 3][0]);
-  vec lshift = _mm256_loadu_si256((vec *)&shift_left[bit_pow - 3][0]);
-  vec mask = _mm256_loadu_si256((vec *)&mask_bytes[bit_pow - 3][0]);
-  vec control = _mm256_loadu_si256((vec *)&control_bytes[bit_pow - 3][0]);
+
+  vec rshift = _mm256_load_si256((vec *)&shift_right[bit_pow - 3][0]);
+  vec lshift = _mm256_load_si256((vec *)&shift_left[bit_pow - 3][0]);
+  vec mask = _mm256_load_si256((vec *)&mask_bytes[bit_pow - 3][0]);
+  vec control = _mm256_load_si256((vec *)&control_bytes[bit_pow - 3][0]);
 
   for (u64 internal = 0; internal < body_sz; internal += 256) {
     // load
@@ -445,7 +446,7 @@ static inline void merge_bit_low7(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     ALGO_OP(128);
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2; // 0100-
-    vec v1 = _mm256_lddqu_si256((vec *)addr(imp, prev_id));
+    vec v1 = _mm256_load_si256((vec *)addr(imp, prev_id));
 
     // compute
     vec v3 = _mm256_permute2x128_si256(v1, v1, 0x11);
@@ -454,16 +455,16 @@ static inline void merge_bit_low7(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     // store
     u64 curr_id = band_start[dash_n + 1] + block * body_sz; // 01-0-
     __m128i lower128 = _mm256_castsi256_si128(v5);
-    _mm_storeu_si128((__m128i *)addr(imp, curr_id), lower128);
+    _mm_store_si128((__m128i *)addr(imp, curr_id), lower128);
     return;
   }
-  vec mask = _mm256_loadu_si256((vec *)mask_arr);
+  vec mask = _mm256_load_si256((vec *)mask_arr);
   for (u64 internal = 0; internal < body_sz; internal += 256) {
     ALGO_OP(256);
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
-    vec v1 = _mm256_lddqu_si256((vec *)addr(imp, prev_id));
-    vec v2 = _mm256_lddqu_si256((vec *)addr(imp, prev_id + 256));
+    vec v1 = _mm256_load_si256((vec *)addr(imp, prev_id));
+    vec v2 = _mm256_load_si256((vec *)addr(imp, prev_id + 256));
 
     // compute
     vec v3 = _mm256_permute2x128_si256(v1, v1, 0x11);
@@ -477,7 +478,7 @@ static inline void merge_bit_low7(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
     vec v9 = _mm256_or_si256(v7, v8);
     u64 curr_id = band_start[dash_n + 1] + block * body_sz + internal; // 01-0-
-    _mm256_storeu_si256((vec *)addr(imp, curr_id), v9);
+    _mm256_store_si256((vec *)addr(imp, curr_id), v9);
   }
 }
 
@@ -497,13 +498,13 @@ static inline void merge_bit_high(u64 dash_n, u64 bi, u64 body_sz, u64 block,
       size_t one_index = zero_index + inner_size;
 
       // Getting dashed term
-      __m256i zero = _mm256_loadu_si256((__m256i *)(imp + zero_index / 8));
-      __m256i one = _mm256_loadu_si256((__m256i *)(imp + one_index / 8));
+      __m256i zero = _mm256_load_si256((__m256i *)(imp + zero_index / 8));
+      __m256i one = _mm256_load_si256((__m256i *)(imp + one_index / 8));
       ALGO_OP(256);
       __m256i dashed = _mm256_and_si256(zero, one);
 
       // Storing to implicant
-      _mm256_storeu_si256((__m256i *)(imp + dashed_index / 8), dashed);
+      _mm256_store_si256((__m256i *)(imp + dashed_index / 8), dashed);
     }
   }
 }
@@ -595,18 +596,18 @@ static inline void rec_remove_vec(u8 *maximal, u8 *implicant, int bits, size_t o
         for(size_t i = 0; i < (1UL << bits); i++) {
             size_t actual_index = (offset + i) << 5;
     
-            __m256i imp = _mm256_loadu_si256((__m256i *)&implicant[actual_index]);
+            __m256i imp = _mm256_load_si256((__m256i *)&implicant[actual_index]);
             __m256i is_maximal = remove_bit_u256_local(imp);
     
             for(int b = 0; b < bits; b++) {
                 size_t other_actual_index = ((offset + i) ^ (1 << b)) << 5;
-                __m256i other_impl = _mm256_loadu_si256((__m256i *)&implicant[other_actual_index]);
+                __m256i other_impl = _mm256_load_si256((__m256i *)&implicant[other_actual_index]);
             
                 ALGO_OP(256);
                 is_maximal = _mm256_andnot_si256(other_impl, is_maximal);
             }
 
-            _mm256_storeu_si256((__m256i *)&maximal[actual_index], is_maximal);
+            _mm256_store_si256((__m256i *)&maximal[actual_index], is_maximal);
         }    
         return;
     }
@@ -619,12 +620,12 @@ static inline void rec_remove_vec(u8 *maximal, u8 *implicant, int bits, size_t o
         size_t actual_index = (offset + i) << 5;
         size_t other_index = (other_offset + i) << 5;
         
-        __m256i other_impl = _mm256_loadu_si256((__m256i *)&implicant[other_index]);
-        __m256i is_maximal = _mm256_loadu_si256((__m256i *)&maximal[actual_index]);
+        __m256i other_impl = _mm256_load_si256((__m256i *)&implicant[other_index]);
+        __m256i is_maximal = _mm256_load_si256((__m256i *)&maximal[actual_index]);
 
         ALGO_OP(256);
         is_maximal = _mm256_andnot_si256(other_impl, is_maximal);
-        _mm256_storeu_si256((__m256i *)&maximal[actual_index], is_maximal);
+        _mm256_store_si256((__m256i *)&maximal[actual_index], is_maximal);
     }
 
     // Also resolve in other direction.
@@ -632,12 +633,12 @@ static inline void rec_remove_vec(u8 *maximal, u8 *implicant, int bits, size_t o
         size_t actual_index = (other_offset + i) << 5;
         size_t other_index = (offset + i) << 5;
         
-        __m256i other_impl = _mm256_loadu_si256((__m256i *)&implicant[other_index]);
-        __m256i is_maximal = _mm256_loadu_si256((__m256i *)&maximal[actual_index]);
+        __m256i other_impl = _mm256_load_si256((__m256i *)&implicant[other_index]);
+        __m256i is_maximal = _mm256_load_si256((__m256i *)&maximal[actual_index]);
 
         ALGO_OP(256);
         is_maximal = _mm256_andnot_si256(other_impl, is_maximal);
-        _mm256_storeu_si256((__m256i *)&maximal[actual_index], is_maximal);
+        _mm256_store_si256((__m256i *)&maximal[actual_index], is_maximal);
     }
 }
 
