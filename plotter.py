@@ -13,7 +13,7 @@ from subprocess import Popen, PIPE
 
 # Defining global variables
 beta = 14.7368
-pi = 4
+pi = 64 * 4
 pi_vec = 256 * 3 * 2
 start_n = 5
 colors = [
@@ -59,7 +59,7 @@ def get_plot_cols(size: int):
 def _get_memory(impl: str, n: int):
     match impl:
         case _ if impl in ["base", "u64_lattice_bit_ops_reuse"]:
-            return 4 * 3 ** (n - 5)
+            return 32 * 3 ** (n - 5)
         case _ if impl in [
             "positive_bands",
             "positive_bands_opt_bit1",
@@ -283,7 +283,7 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[dict], max_n: i
             inputs[: impl["n"] - start_n + 1],
             runtimes,
             c=colors[i % len(colors)],
-            ls="solid",
+            ls="dotted" if impl["impl"] == "bands_no_work" else "solid",
             marker="o",
             markersize=3,
             label=f"{impl['impl']}-{impl['d']}",
@@ -410,7 +410,7 @@ def plot_roofline(
     locator = ticker.LogLocator(base=2, subs=(1.0,), numticks=1000)
     ax.xaxis.set_major_locator(locator)
 
-    y_ticks = [2**x for x in range(-5, 13)]
+    y_ticks = [2**x for x in range(-5, 13, 2)]
     ax.yaxis.set_ticks(y_ticks)
     for y in y_ticks:
         ax.axhline(y=y, ls="-", lw=0.5, c="white")
@@ -513,7 +513,7 @@ def plot_roofline(
         text=r"$\pi_{membw}$: $P \leq \beta I$",
         size=6,
         ha="left",
-        va="top",
+        va="bottom",
         c="#666",
         textcoords="offset points",
         rotation=angle,
@@ -534,17 +534,15 @@ def plot_ops(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
     ax.yaxis.set_label_coords(-0.045, 1.0)
 
     # Set ticks & horizontal lines
-    # ax.set_yscale("log", base=10)
-    ax.minorticks_off()
     inputs = [x for x in range(start_n, max_n + 1)]
-    # y_ticks = [10**x for x in range(2, 15)]
+    y_ticks = [0.25 * x for x in range(0, 9)]
     ax.xaxis.set_ticks(inputs)
-    # ax.yaxis.set_ticks(y_ticks)
+    ax.yaxis.set_ticks(y_ticks)
     ax.tick_params(axis="x", labelsize=6)
     ax.tick_params(axis="y", labelsize=6)
 
-    # for y_tick in y_ticks:
-    #     ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=0.5)
+    for y_tick in y_ticks:
+        ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=0.5)
 
     # Plot each implementation
     i = 0
