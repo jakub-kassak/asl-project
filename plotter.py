@@ -149,7 +149,7 @@ def get_data(
             )
             stdout, err = p.communicate()
             if err:
-                print(f"Error while calling {bold(f"{binary_type}_{impl}")}: {err}")
+                print(f"Error while calling {bold(f'{binary_type}_{impl}')}: {err}")
                 exit(1)
             p.terminate()
 
@@ -175,7 +175,7 @@ def get_data(
 def get_ops(impls: list[dict], seed: int, iter: int) -> dict[str, list[int]]:
     ops = {}
     for impl in impls:
-        ops |= get_data("cost", iter, seed, impl["impl"], impl["n"], impl["d"])
+        ops |= get_data("cost", iter, seed, impl['impl'], impl['n'], impl['d'])
 
     return ops
 
@@ -185,7 +185,7 @@ def get_ops_async(impls: list[dict], seed: int, iter: int) -> dict[str, list[int
         futures = []
         for impl in impls:
             future = executor.submit(
-                get_data, "cost", iter, seed, impl["impl"], impl["n"], impl["d"], True
+                get_data, "cost", iter, seed, impl['impl'], impl['n'], impl['d'], True
             )
             futures.append(future)
 
@@ -200,7 +200,7 @@ def get_timings(
 ) -> dict[str, list[tuple[int, int]]]:
     timings = {}
     for impl in impls:
-        timings |= get_data("timing", iter, seed, impl["impl"], impl["n"], impl["d"])
+        timings |= get_data("timing", iter, seed, impl['impl'], impl['n'], impl['d'])
 
     return timings
 
@@ -210,7 +210,7 @@ def get_timings_async(impls: list[dict], seed: int, iter: int) -> dict[str, list
         futures = []
         for impl in impls:
             future = executor.submit(
-                get_data, "cost", iter, seed, impl["impl"], impl["n"], impl["d"], True
+                get_data, "cost", iter, seed, impl['impl'], impl['n'], impl['d'], True
             )
             futures.append(future)
 
@@ -278,15 +278,15 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[dict], max_n: i
     i = 0
     lines = []
     for impl in impls:
-        runtimes = [1e-9 * x for x in all_runtimes[f"{impl["impl"]}-{impl["d"]}"]]
+        runtimes = [1e-9 * x for x in all_runtimes[f"{impl['impl']}-{impl['d']}"]]
         (line,) = ax.plot(
-            inputs[: impl["n"] - start_n + 1],
+            inputs[: impl['n'] - start_n + 1],
             runtimes,
             c=colors[i % len(colors)],
             ls="solid",
             marker="o",
             markersize=3,
-            label=f"{impl["impl"]}-{impl["d"]}",
+            label=f"{impl['impl']}-{impl['d']}",
         )
         lines.append(line)
         i += 1
@@ -359,15 +359,15 @@ def plot_performance(
     i = 0
     lines = []
     for impl in impls:
-        performances = all_performances[f"{impl["impl"]}-{impl["d"]}"]
+        performances = all_performances[f"{impl['impl']}-{impl['d']}"]
         (line,) = ax.plot(
-            inputs[: impl["n"] - start_n + 1],
+            inputs[: impl['n'] - start_n + 1],
             performances,
             c=colors[i % len(colors)],
             ls="solid",
             marker="o",
             markersize=3,
-            label=f"{impl["impl"]}-{impl["d"]}",
+            label=f"{impl['impl']}-{impl['d']}",
         )
         lines.append(line)
         i += 1
@@ -424,9 +424,9 @@ def plot_roofline(
     i = 0
     lines = []
     for impl in impls:
-        performances = all_performances[f"{impl["impl"]}-{impl["d"]}"]
-        ops = all_ops[f"{impl["impl"]}-{impl["d"]}"]
-        intensities = get_intensities(impl["impl"], ops, impl["n"])
+        performances = all_performances[f"{impl['impl']}-{impl['d']}"]
+        ops = all_ops[f"{impl['impl']}-{impl['d']}"]
+        intensities = get_intensities(impl['impl'], ops, impl['n'])
         (line,) = ax.plot(
             intensities,
             performances,
@@ -434,7 +434,7 @@ def plot_roofline(
             marker="o",
             markersize=3,
             mew=1,
-            label=f"{impl["impl"]}-{impl["d"]}",
+            label=f"{impl['impl']}-{impl['d']}",
         )
         lines.append(line)
 
@@ -451,7 +451,7 @@ def plot_roofline(
         ax.annotate(
             xy=(intensities[-1], performances[-1]),
             xytext=(intensities[-1], performances[-1] * 1.1),
-            text=f"{impl["n"]}",
+            text=f"{impl['n']}",
             size=6,
             va="bottom",
             ha="center",
@@ -534,31 +534,32 @@ def plot_ops(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
     ax.yaxis.set_label_coords(-0.045, 1.0)
 
     # Set ticks & horizontal lines
-    ax.set_yscale("log", base=10)
+    # ax.set_yscale("log", base=10)
     ax.minorticks_off()
     inputs = [x for x in range(start_n, max_n + 1)]
-    y_ticks = [10**x for x in range(2, 15)]
+    # y_ticks = [10**x for x in range(2, 15)]
     ax.xaxis.set_ticks(inputs)
-    ax.yaxis.set_ticks(y_ticks)
+    # ax.yaxis.set_ticks(y_ticks)
     ax.tick_params(axis="x", labelsize=6)
     ax.tick_params(axis="y", labelsize=6)
 
-    for y_tick in y_ticks:
-        ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=0.5)
+    # for y_tick in y_ticks:
+    #     ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=0.5)
 
     # Plot each implementation
     i = 0
     lines = []
     for impl in impls:
-        ops = [x for x in all_ops[f"{impl["impl"]}-{impl["d"]}"]]
+        ops = [x for x in all_ops[f"{impl['impl']}-{impl['d']}"]]
+        ops = list(x / (n*3**n) for x, n in zip(ops, inputs))
         (line,) = ax.plot(
-            inputs[: impl["n"] - start_n + 1],
+            inputs[: impl['n'] - start_n + 1],
             ops,
             c=colors[i % len(colors)],
             ls="solid",
             marker="o",
             markersize=3,
-            label=f"{impl["impl"]}-{impl["d"]}",
+            label=f"{impl['impl']}-{impl['d']}",
         )
         lines.append(line)
         i += 1
@@ -638,7 +639,7 @@ Examples:
         "--seed",
         dest="seed",
         default=randbelow(1_000_000),
-        help=f"Seed for {bold("ALL")} runs",
+        help=f"Seed for {bold('ALL')} runs",
     )
     parser.add_argument(
         "-t",
@@ -675,21 +676,21 @@ Examples:
         if item == "-n" or item == "--max_n":
             if i + 1 >= len(unknown_args):
                 parser.error("missing value for -n")
-            curr["n"] = int(unknown_args[i + 1])
+            curr['n'] = int(unknown_args[i + 1])
             i += 2
         elif item == "-d" or item == "density":
             if i + 1 >= len(unknown_args):
                 parser.error("missing value for -d")
-            curr["d"] = float(unknown_args[i + 1])
+            curr['d'] = float(unknown_args[i + 1])
             i += 2
         else:
-            curr["impl"] = item
+            curr['impl'] = item
 
             # Default values
-            if "n" not in curr:
-                curr["n"] = default_n
-            if "d" not in curr:
-                curr["d"] = default_d
+            if 'n' not in curr:
+                curr['n'] = default_n
+            if 'd' not in curr:
+                curr['d'] = default_d
 
             processed_impls.append(curr.copy())
             curr.clear()
@@ -764,7 +765,7 @@ if __name__ == "__main__":
     if timings:
         save_data(timings, "timings", output)
 
-    max_n = max(impls, key=lambda impl: impl["n"])["n"]
+    max_n = max(impls, key=lambda impl: impl['n'])['n']
     if gen_ops:
         plot_ops(ops, impls, max_n)
         save_plot("ops", output)
