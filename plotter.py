@@ -169,7 +169,7 @@ def get_data(
         else:  # binary_type == "timing"
             res.append((a_med, b_med))
 
-    return {impl: res}
+    return {f"{impl}-{density}": res}
 
 
 def get_ops(impls: list[dict], seed: int, iter: int) -> dict[str, list[int]]:
@@ -278,7 +278,7 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[dict], max_n: i
     i = 0
     lines = []
     for impl in impls:
-        runtimes = [1e-9 * x for x in all_runtimes[impl["impl"]]]
+        runtimes = [1e-9 * x for x in all_runtimes[f"{impl["impl"]}-{impl["d"]}"]]
         (line,) = ax.plot(
             inputs[: impl["n"] - start_n + 1],
             runtimes,
@@ -359,7 +359,7 @@ def plot_performance(
     i = 0
     lines = []
     for impl in impls:
-        performances = all_performances[impl["impl"]]
+        performances = all_performances[f"{impl["impl"]}-{impl["d"]}"]
         (line,) = ax.plot(
             inputs[: impl["n"] - start_n + 1],
             performances,
@@ -424,8 +424,8 @@ def plot_roofline(
     i = 0
     lines = []
     for impl in impls:
-        performances = all_performances[impl["impl"]]
-        ops = all_ops[impl["impl"]]
+        performances = all_performances[f"{impl["impl"]}-{impl["d"]}"]
+        ops = all_ops[f"{impl["impl"]}-{impl["d"]}"]
         intensities = get_intensities(impl["impl"], ops, impl["n"])
         (line,) = ax.plot(
             intensities,
@@ -550,7 +550,7 @@ def plot_ops(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
     i = 0
     lines = []
     for impl in impls:
-        ops = [x for x in all_ops[impl["impl"]]]
+        ops = [x for x in all_ops[f"{impl["impl"]}-{impl["d"]}"]]
         (line,) = ax.plot(
             inputs[: impl["n"] - start_n + 1],
             ops,
