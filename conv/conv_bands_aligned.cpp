@@ -52,12 +52,13 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
   const size_t byte_count = (std::pow(3, n) + 8 - 1) / 8;
 
   // Allocate aligned
-  uint8_t *input = (uint8_t *) calloc(byte_count + 32, sizeof(uint8_t));
-  input += 32 - ((size_t) input % 32);
+  std::vector<uint8_t> input(byte_count + 32, 0);
+  size_t input_offset = 32 - ((size_t) &input[0] % 32);
+  //input += 32 - ((size_t) input % 32);
 
   for (size_t v = 0; v < c; v++) {
     if (f[v]) {
-      input[v / 8] |= 1 << (v % 8);
+      input[input_offset + v / 8] |= 1 << (v % 8);
     }
   }
 
@@ -69,7 +70,7 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
   const auto time_start = std::chrono::high_resolution_clock::now();
 
   start = start_tsc();
-  solve(n, input, output, verbose);
+  solve(n, &input[input_offset], output, verbose);
   end = stop_tsc(start);
 
   const auto time_end = std::chrono::high_resolution_clock::now();
