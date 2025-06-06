@@ -73,7 +73,8 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
     }
   }
 
-  FILE *file = fopen("data.bin", "wb+"); 
+  FILE *file = fopen("/tmp/data.bin", "wb+"); 
+  FILE *file2 = fopen("/tmp/header.bin", "wb+"); 
   if (file == NULL) { 
     perror("Failed to open data.bin");
     exit(1);
@@ -104,7 +105,7 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
 
   free(output);
   fclose(file);
-  std::filesystem::remove("data.bin");
+  // std::filesystem::remove("data.bin");
 
   return {.implicants = implicants,
           .time_taken = time_end - time_start,

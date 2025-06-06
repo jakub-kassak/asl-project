@@ -160,8 +160,8 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
   free(output);
   fclose(f_data);
   fclose(f_header);
-  std::filesystem::remove("/tmp/data.bin");
-  std::filesystem::remove("/tmp/data.bin");
+  // std::filesystem::remove("/tmp/data.bin");
+  // std::filesystem::remove("/tmp/header.bin");
 
   return {.implicants = implicants,
           .time_taken = time_end - time_start,

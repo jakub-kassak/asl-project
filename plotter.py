@@ -15,7 +15,7 @@ from subprocess import Popen, PIPE
 beta = 14.7368
 pi = 64 * 4
 pi_vec = 256 * 3 * 2
-start_n = 5
+start_n = 12
 colors = [
     "black",
     "darkred",
@@ -27,6 +27,8 @@ colors = [
     "seagreen",
     "steelblue",
 ]
+
+disk_usage = {}
 
 # For Async
 core = 0
@@ -118,6 +120,7 @@ def get_data(
         core += 1
 
     res = []
+    dis_arr_res = []
     for n in range(start_n, max_n + 1):
         async_args = [
             "taskset",
@@ -141,6 +144,7 @@ def get_data(
 
         a_arr = []
         b_arr = []
+        disk_arr = []
         for _ in range(iteration):
             p = Popen(
                 async_args if run_async else args,
@@ -158,17 +162,32 @@ def get_data(
             b_int = int(b.split()[0])
             a_arr.append(a_int)
             b_arr.append(b_int)
+            try:
+                data_size = os.path.getsize("/tmp/data.bin")
+                header_size = os.path.getsize("/tmp/header.bin")
+                disk_arr.append(data_size + header_size)
+            except OSError as e:
+                if impl.startswith("small"):
+                    print(f"Error getting size of /tmp/data.bin: {e}")
+                disk_arr.append(float("nan"))
+
         a_arr.sort()
         b_arr.sort()
+        disk_arr.sort()
         mid = len(a_arr) // 2
         a_med = a_arr[mid] if len(a_arr) % 2 else (a_arr[mid - 1] + a_arr[mid]) / 2
         b_med = b_arr[mid] if len(b_arr) % 2 else (b_arr[mid - 1] + b_arr[mid]) / 2
+        disk_med = disk_arr[mid] if len(disk_arr) % 2 else (disk_arr[mid - 1] + disk_arr[mid]) / 2
+        dis_arr_res.append(disk_med)
+
 
         if binary_type == "cost":
             res.append(a_med)
         else:  # binary_type == "timing"
             res.append((a_med, b_med))
 
+    # if binary_type == "timing":
+    disk_usage[f"{impl}-{density}"] = dis_arr_res
     return {f"{impl}-{density}": res}
 
 
@@ -520,13 +539,61 @@ def plot_roofline(
         rotation_mode="anchor",
     )
 
+def plot_disk(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
+    ax = init_plot()
+    # Set labels
+    ax.xaxis.label.set(text="Input Size (n)", size=8)
+    ax.yaxis.label.set(
+        text="Ryzen 7600 @ 3.8 GHz; compiled with gcc 13.3.0\nDisk Write (bytes) / $3^n/\sqrt{n}$",
+        rotation="horizontal",
+        ha="left",
+        size=8,
+    )
+    ax.yaxis.set_label_coords(-0.045, 1.0)
+
+    # Set ticks & horizontal lines
+    ax.minorticks_off()
+    inputs = [x for x in range(start_n, max_n + 1)]
+    ax.xaxis.set_ticks(inputs)
+    ax.tick_params(axis="x", labelsize=6)
+    ax.tick_params(axis="y", labelsize=6)
+
+
+    # Plot each implementation
+    i = 0
+    lines = []
+    for impl in impls:
+        ops = [x for x in all_ops[f"{impl['impl']}-{impl['d']}"]]
+        if any(map(lambda x: np.isnan(x), ops)):
+            continue
+        ops = list(x / (3**n / np.sqrt(n)) for x, n in zip(ops, inputs))
+        (line,) = ax.plot(
+            inputs[: impl['n'] - start_n + 1],
+            ops,
+            c=colors[i % len(colors)],
+            ls="solid",
+            marker="o",
+            markersize=3,
+            label=f"{impl['impl']}-{impl['d']}",
+        )
+        lines.append(line)
+        i += 1
+
+    ax.legend(
+        handles=lines,
+        loc="upper center",
+        facecolor="none",
+        edgecolor="none",
+        ncol=get_plot_cols(len(lines)),
+        fontsize=6,
+    )
 
 def plot_ops(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
     ax = init_plot()
     # Set labels
     ax.xaxis.label.set(text="Input Size (n)", size=8)
     ax.yaxis.label.set(
-        text="Ryzen 7600 @ 3.8 GHz; compiled with gcc 13.3.0\nOperations",
+        text="Ryzen 7600 @ 3.8 GHz; compiled with gcc 13.3.0\nOperations / $n\cdot 3^n$",
         rotation="horizontal",
         ha="left",
         size=8,
@@ -758,23 +825,27 @@ if __name__ == "__main__":
             )
             exit(1)
 
-    if ops:
-        save_data(ops, "ops", output)
-    if timings:
-        save_data(timings, "timings", output)
+    # if ops:
+    #     save_data(ops, "ops", output)
+    # if timings:
+    #     save_data(timings, "timings", output)
 
     max_n = max(impls, key=lambda impl: impl["n"])["n"]
     if gen_ops:
         plot_ops(ops, impls, max_n)
         save_plot("ops", output)
-    if gen_runtime:
-        plot_runtime(runtimes, impls, max_n)
-        save_plot("runtime", output)
-    if gen_performance:
-        plot_performance(performances, impls, max_n)
-        save_plot("performance", output)
-    if gen_roofline:
-        plot_roofline(ops, performances, impls)
-        save_plot("roofline", output)
-
+    # if gen_runtime:
+    #     plot_runtime(runtimes, impls, max_n)
+    #     save_plot("runtime", output)
+    # if gen_performance:
+    #     plot_performance(performances, impls, max_n)
+    #     save_plot("performance", output)
+    # if gen_roofline:
+    #     plot_roofline(ops, performances, impls)
+    #     save_plot("roofline", output)
+    
+    if True:
+        plot_disk(disk_usage, impls, max_n)
+        save_plot("disk", output)
+    
     print("Exiting script...")
