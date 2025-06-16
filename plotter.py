@@ -12,7 +12,8 @@ from secrets import randbelow
 from subprocess import Popen, PIPE
 
 # Defining global variables
-beta = 14.7368
+# beta = 14.7368
+beta = 9.1429  # 32 / 3.5
 pi = 64 * 4
 pi_vec = 256 * 3 * 2
 start_n = 5
@@ -254,7 +255,7 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[dict], max_n: i
     # Set labels
     ax.xaxis.label.set(text="Input Size (n)", size=8)
     ax.yaxis.label.set(
-        text="Ryzen 7600 @ 3.8 GHz; compiled with gcc 13.3.0\nRuntime (s)",
+        text="Ryzen 5600 @ 3.5 GHz; compiled with gcc 13.3.0\nRuntime (s)",
         rotation="horizontal",
         ha="left",
         size=8,
@@ -311,7 +312,7 @@ def plot_performance(
     # Set labels
     ax.xaxis.label.set(text="Input Size (n)", size=8)
     ax.yaxis.label.set(
-        text="Ryzen 7600 @ 3.8 GHz; compiled with gcc 13.3.0\nPerformance (Ops/Cycle)",
+        text="Ryzen 5600 @ 3.5 GHz; compiled with gcc 13.3.0\nPerformance (Ops/Cycle)",
         rotation="horizontal",
         ha="left",
         size=8,
@@ -391,8 +392,8 @@ def plot_roofline(
     # Set labels
     ax.xaxis.label.set(text="I(n) [ops / bytes]", size=8)
     ax.yaxis.label.set(
-        text="Ryzen 7600 @ 3.8 GHz; DDR5 RAM @ 6000 MT/S\n"
-        + r"($\pi$ = 4 ops/cycle; $\beta$ = 14.7368 bytes/cycle)"
+        text="Ryzen 5600 @ 3.5 GHz; DDR4 RAM @ 3600 MT/S\n"
+        + "(" + r"$\beta$" + f" = {beta} bytes/cycle)"
         + "\n"
         + "P(n) [ops / cycle]",
         rotation="horizontal",
@@ -509,7 +510,7 @@ def plot_roofline(
     ax.plot([0, 2**11.5 / beta], [0, 2**11.5], lw=0.75, c="#666", ls="--", alpha=0.75)
     ax.annotate(
         xy=(2**start_power, 2**start_power * beta),
-        xytext=(2**start_power, 5),
+        xytext=(2**start_power, 8),
         text=r"$\pi_{membw}$: $P \leq \beta I$",
         size=6,
         ha="left",
@@ -526,7 +527,7 @@ def plot_ops(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
     # Set labels
     ax.xaxis.label.set(text="Input Size (n)", size=8)
     ax.yaxis.label.set(
-        text="Ryzen 7600 @ 3.8 GHz; compiled with gcc 13.3.0\nOperations",
+        text="Ryzen 5600 @ 3.5 GHz; compiled with gcc 13.3.0\nOperations",
         rotation="horizontal",
         ha="left",
         size=8,
