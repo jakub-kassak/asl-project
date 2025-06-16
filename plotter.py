@@ -13,8 +13,8 @@ from subprocess import Popen, PIPE
 
 # Defining global variables
 beta = 14.7368
-pi = 64 * 4
-pi_vec = 256 * 3 * 2
+pi = 4
+pi_vec = 4 * 4
 start_n = 12
 colors = [
     "black",
@@ -73,7 +73,7 @@ def _get_memory(impl: str, n: int):
         case _ if impl in ["small_mem", "small_mem2", "small_mem_blocked"]:
             return 3 * 2**n / 8
         case _:
-            return 3 * 3**n
+            return 3 * 3**n / 8
 
 
 def get_intensities(impl: str, ops: list[int], max_n: int):
@@ -834,17 +834,17 @@ if __name__ == "__main__":
     if gen_ops:
         plot_ops(ops, impls, max_n)
         save_plot("ops", output)
-    # if gen_runtime:
-    #     plot_runtime(runtimes, impls, max_n)
-    #     save_plot("runtime", output)
-    # if gen_performance:
-    #     plot_performance(performances, impls, max_n)
-    #     save_plot("performance", output)
-    # if gen_roofline:
-    #     plot_roofline(ops, performances, impls)
-    #     save_plot("roofline", output)
+    if gen_runtime:
+        plot_runtime(runtimes, impls, max_n)
+        save_plot("runtime", output)
+    if gen_performance:
+        plot_performance(performances, impls, max_n)
+        save_plot("performance", output)
+    if gen_roofline:
+        plot_roofline(ops, performances, impls)
+        save_plot("roofline", output)
     
-    if True:
+    if False:
         plot_disk(disk_usage, impls, max_n)
         save_plot("disk", output)
     

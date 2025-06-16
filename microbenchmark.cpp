@@ -713,7 +713,7 @@ static inline void merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   vec lshift = _mm256_loadu_si256((vec *)&shift_left[bit_pow - 3][0]);
   vec mask = _mm256_loadu_si256((vec *)&mask_bytes[bit_pow - 3][0]);
   vec control = _mm256_loadu_si256((vec *)&control_bytes[bit_pow - 3][0]);
-  if (body_sz < 256)  {
+  if (body_sz < 256) {
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2; // 0100-
     vec v1 = _mm256_lddqu_si256((vec *)addr(imp, prev_id));
@@ -745,7 +745,7 @@ static inline void merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     return;
   }
 
-  #pragma GCC unroll 4
+#pragma GCC unroll 4
   for (u64 internal = 0; internal < body_sz; internal += 256) {
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
@@ -777,9 +777,9 @@ static inline void merge_bit_low7(u64 dash_n, u64 bi, u64 body_sz, u64 block,
                                   u8 *imp, size_t bit_pow) {
   static const u64 mask_arr[4]
       __attribute__((aligned(32))) = {UINT64_MAX, UINT64_MAX, 0, 0};
-  if (body_sz == 128) {
+  for (u64 internal = 0; internal < body_sz; internal += 128) {
     // load
-    u64 prev_id = band_start[dash_n] + bi * body_sz * 2; // 0100-
+    u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
     vec v1 = _mm256_lddqu_si256((vec *)addr(imp, prev_id));
 
     // compute
@@ -787,14 +787,14 @@ static inline void merge_bit_low7(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     vec v5 = _mm256_and_si256(v1, v3);
 
     // store
-    u64 curr_id = band_start[dash_n + 1] + block * body_sz; // 01-0-
+    u64 curr_id = band_start[dash_n + 1] + block * body_sz + internal; // 01-0-
     __m128i lower128 = _mm256_castsi256_si128(v5);
     _mm_storeu_si128((__m128i *)addr(imp, curr_id), lower128);
-    return;
   }
+  return;
   vec mask = _mm256_loadu_si256((vec *)mask_arr);
 
-  #pragma GCC unroll 4
+#pragma GCC unroll 4
   for (u64 internal = 0; internal < body_sz; internal += 256) {
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
@@ -1120,7 +1120,7 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   }
   const size_t body_sz = 1 << (n - 1);
 
-  const int repetitions = 200;
+  const int repetitions = 2000;
 
   // Warm up CPU.
   for (int i = 0; i < repetitions; i++) {
@@ -1321,9 +1321,9 @@ int main(int argc, char **argv) {
     }
 
     if (do_all) {
-      for (size_t i = 0; i < n; i++) {
-        time_impl(n, &impl_base[0], &impl_opt[0], i);
-      }
+      // for (size_t i = 0; i < n; i++) {
+      time_impl(n, &impl_base[0], &impl_opt[0], 7);
+      // }
     }
   } else {
     if (do_all) {
