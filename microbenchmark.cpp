@@ -1,6 +1,41 @@
-#include "cost.h"
+#ifndef COST_H_
+
+#include <stdbool.h>
+#include <stdint.h>
+
+typedef struct operations_s {
+  uint64_t algo;
+  uint64_t support;
+
+  uint64_t A;
+  uint64_t B;
+  uint64_t C;
+  uint64_t D;
+} operations;
+
+extern operations global_operations;
+
+#ifdef COST_ANALYSIS
+// #define COST_ACTIVE true
+// #define ALGO_OP(c) global_operations.algo += (c)
+// #define SUPPORT_OP(c) global_operations.support += (c)
+// #define COST_OP_A(c) global_operations.A += (c)
+// #define COST_OP_B(c) global_operations.B += (c)
+// #define COST_OP_C(c) global_operations.C += (c)
+// #define COST_OP_D(c) global_operations.D += (c)
+#else
+#define COST_ACTIVE false
+#define ALGO_OP(c)
+#define SUPPORT_OP(c)
+#define COST_OP_A(c)
+#define COST_OP_B(c)
+#define COST_OP_C(c)
+#define COST_OP_D(c)
+#endif
+
+#endif // COST_H_
+
 #include "generator.hpp"
-#include "tsc_x86.h"
 #include <cassert>
 #include <chrono>
 #include <cmath>
@@ -379,7 +414,7 @@ static inline void merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   }
 
   for (; i < body_sz; i += 256) {
-    ALGO_OP(256);
+    ALGO_OP(2 * 256);
     // —— First chunk ——
     vec vals0 = _mm256_loadu_si256(prev_ptr++);
     vec part10 = _mm256_and_si256(vals0, mask);
@@ -509,7 +544,7 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   }
 
   for (; i < body_sz; i += 256) {
-    ALGO_OP(256);
+    ALGO_OP(2 * 256);
     SUPPORT_OP(8);
     // —— First chunk ——
     vec vals0 = _mm256_loadu_si256(prev_ptr++);
@@ -640,7 +675,7 @@ static inline void merge_bit_low2(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   }
 
   for (; i < body_sz; i += 256) {
-    ALGO_OP(256);
+    ALGO_OP(2 * 256);
     SUPPORT_OP(8);
     // —— First chunk ——
     vec vals0 = _mm256_loadu_si256(prev_ptr++);
@@ -766,7 +801,7 @@ static inline void merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
 #pragma GCC unroll 4
   for (u64 internal = 0; internal < body_sz; internal += 256) {
-    ALGO_OP(body_sz);
+    ALGO_OP(2 * 256);
     SUPPORT_OP(11);
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
@@ -818,7 +853,7 @@ static inline void merge_bit_low7(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   vec mask = _mm256_loadu_si256((vec *)mask_arr);
 #pragma GCC unroll 4
   for (u64 internal = 0; internal < body_sz; internal += 256) {
-    ALGO_OP(256);
+    ALGO_OP(2*256);
     SUPPORT_OP(7);
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
@@ -1150,7 +1185,12 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   }
   const size_t body_sz = 1 << (n - 1);
 
-  const int repetitions = 20;
+  const int repetitions = 200;
+  double cpu_ghz = 3.493474; // CPU frequency in Hz
+  const char *optimization[8] = {
+      "Base",           "merge_bit_low0", "merge_bit_low1", "merge_bit_low2",
+      "merge_bit_low3", "merge_bit_low7", "merge_bit_high", "merge_bit_base"};
+  u8 opt_id = 0;
 
   // Warm up CPU.
   for (int i = 0; i < repetitions; i++) {
@@ -1159,32 +1199,34 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
 
   global_operations.algo = 0;
   global_operations.support = 0;
-  myInt64 start_base, end_base;
+  // myInt64 start_base, end_base;
   const auto time_start_base = std::chrono::high_resolution_clock::now();
-  start_base = start_tsc();
+  // start_base = start_tsc();
   for (int i = 0; i < repetitions; i++) {
     merge_bit_base(0, 0, body_sz, 0, impl_base, dash_pos);
   }
-  end_base = stop_tsc(start_base);
+  // end_base = stop_tsc(start_base);
   const auto time_end_base = std::chrono::high_resolution_clock::now();
+  auto duration_ns1 = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                         time_end_base - time_start_base)
+                         .count() / 200;
+  uint64_t cycles_base = static_cast<uint64_t>(duration_ns1 * cpu_ghz);
+  // auto base_operations = global_operations;
 
-  const char *optimization[8] = {
-      "Base",           "merge_bit_low0", "merge_bit_low1", "merge_bit_low2",
-      "merge_bit_low3", "merge_bit_low7", "merge_bit_high", "merge_bit_base"};
-  u8 opt_id = 0;
+  // global_operations.algo = 0;
+  // global_operations.support = 0;
+  // myInt64 start_opt, end_opt;
   const auto time_start_opt = std::chrono::high_resolution_clock::now();
-  auto base_operations = global_operations;
-  global_operations.algo = 0;
-  global_operations.support = 0;
-
-  myInt64 start_opt, end_opt;
-  start_opt = start_tsc();
+  // start_opt = start_tsc();
   for (int i = 0; i < repetitions; i++) {
     opt_id = merge_bit_opt(0, 0, body_sz, 0, impl_opt, dash_pos);
   }
-  end_opt = stop_tsc(start_opt);
+  // end_opt = stop_tsc(start_opt);
   const auto time_end_opt = std::chrono::high_resolution_clock::now();
   auto opt_operations = global_operations;
+  auto duration_ns2 = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                    time_end_opt - time_start_opt).count() / 200;
+  uint64_t cycles_opt = static_cast<uint64_t>(duration_ns2 * cpu_ghz);
 
   auto time_base = time_end_base - time_start_base;
   auto time_opt = time_end_opt - time_start_opt;
@@ -1193,10 +1235,10 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   cout << "Base: " << time_base / repetitions << endl;
   cout << "Opt(" << optimization[opt_id] << "): " << time_opt / repetitions
        << endl;
-  cout << "Cycles base: " << end_base - start_base << endl;
-  cout << "Operations base: " << base_operations.algo << endl;
-  cout << "Cycles opt: " << end_opt - start_opt << endl;
-  cout << "Operations opt: " << opt_operations.algo << endl;
+  cout << "Cycles base: " << cycles_base << endl;
+  cout << "Operations base: " << body_sz  << endl;
+  cout << "Cycles opt: " << cycles_opt << endl;
+  cout << "Operations opt: " << body_sz << endl;
   cout << "Speedup: " << time_base / time_opt << endl;
 }
 
@@ -1213,7 +1255,7 @@ void time_max(size_t n, u8 *impl_base, u8 *impl_opt, u8 *max_base, u8 *max_opt,
   }
 
   size_t index = 0;
-  const int repetitions = 10;
+  const int repetitions = 200;
 
   // Warm up
   for (int i = 0; i < repetitions; i++) {

@@ -2,8 +2,6 @@ import re
 from collections import defaultdict
 import json
 
-with open("out/microbenchmark_cost_output.txt", "r") as file:
-    input_cost = file.read()
 with open("out/microbenchmark_output.txt", "r") as file:
     input_cycles = file.read()
 
@@ -27,26 +25,6 @@ dash_position = None
 operations_base = None
 cycles_base = None
 
-for line in input_cost.splitlines():
-    step_match = step_re.search(line)
-    if step_match:
-        dash_position = step_match.group(1)
-        continue  # dash position line — skip
-
-    opt_match = opt_re.search(line)
-    if opt_match:
-        current_opt = opt_match.group(1)
-        continue
-    if base_opt_match := operations_base_re.search(line):
-        operations_base = int(base_opt_match.group(1))
-        continue
-
-    ops_match = operations_opt_re.search(line)
-    if ops_match and current_opt:
-        operations_opt = int(ops_match.group(1))
-        operations["opt-1.0"].append(( operations_opt))
-        operations["base-1.0"].append(( operations_base))
-
 
 for line in input_cycles.splitlines():
     step_match = step_re.search(line)
@@ -57,6 +35,12 @@ for line in input_cycles.splitlines():
     elif opt_match := opt_re.search(line):
         current_opt = opt_match.group(1)
         opt_ns = int(opt_match.group(2))
+    elif base_opt_match := operations_base_re.search(line):
+        operations_base = int(base_opt_match.group(1))
+    elif ops_match := operations_opt_re.search(line):
+        operations_opt = int(ops_match.group(1))
+        operations["opt-1.0"].append(( operations_opt))
+        operations["base-1.0"].append(( operations_base))
     elif cycles_base_match := cycles_base_re.search(line):
         cycles_base = int(cycles_base_match.group(1))
     elif cycles_opt_match := cycles_opt_re.search(line):

@@ -13,8 +13,8 @@ from subprocess import Popen, PIPE
 
 # Defining global variables
 beta = 14.7368
-pi = 4
-pi_vec = 4 * 4
+pi = 4 * 64
+pi_vec = 3 * 2 * 256
 start_n = 12
 colors = [
     "black",
