@@ -3,142 +3,95 @@ import re
 from collections import defaultdict
 
 # Input data
-data_before_7_yannik = """
-======== Implicant Step [dash position 0] ========
-Base: 28862100ns
-Opt(merge_bit_low1): 569200ns
-======== Implicant Step [dash position 1] ========
-Base: 27032100ns
-Opt(merge_bit_low1): 506100ns
-======== Implicant Step [dash position 2] ========
-Base: 24158500ns
-Opt(merge_bit_low1): 497900ns
-======== Implicant Step [dash position 3] ========
-Base: 22153600ns
-Opt(merge_bit_low3): 42200ns
-======== Implicant Step [dash position 4] ========
-Base: 21983300ns
-Opt(merge_bit_low3): 41100ns
-======== Implicant Step [dash position 5] ========
-Base: 21714500ns
-Opt(merge_bit_low3): 42200ns
-======== Implicant Step [dash position 6] ========
-Base: 21831800ns
-Opt(merge_bit_low3): 45400ns
-======== Implicant Step [dash position 7] ========
-Base: 21786200ns
-Opt(Base): 21415300ns
-======== Implicant Step [dash position 8] ========
-Base: 22344900ns
-Opt(merge_bit_high): 30600ns
-======== Implicant Step [dash position 9] ========
-Base: 21919500ns
-Opt(merge_bit_high): 26700ns
-======== Implicant Step [dash position 10] ========
-Base: 22721600ns
-Opt(merge_bit_high): 26400ns
-======== Implicant Step [dash position 11] ========
-Base: 22139600ns
-Opt(merge_bit_high): 27900ns
-======== Implicant Step [dash position 12] ========
-Base: 22641400ns
-Opt(merge_bit_high): 42400ns
-======== Implicant Step [dash position 13] ========
-Base: 23349000ns
-Opt(merge_bit_high): 28000ns
-======== Implicant Step [dash position 14] ========
-Base: 24164000ns
-Opt(merge_bit_high): 29300ns
-======== Implicant Step [dash position 15] ========
-Base: 24665800ns
-Opt(merge_bit_high): 31000ns
-======== Implicant Step [dash position 16] ========
-Base: 25434800ns
-Opt(merge_bit_high): 25500ns
-======== Implicant Step [dash position 17] ========
-Base: 25301100ns
-Opt(merge_bit_high): 25400ns
-======== Implicant Step [dash position 18] ========
-Base: 25274000ns
-Opt(merge_bit_high): 27500ns
-======== Implicant Step [dash position 19] ========
-Base: 26680200ns
-Opt(merge_bit_high): 32800ns
-======== Implicant Step [dash position 20] ========
-Base: 25000900ns
-Opt(merge_bit_high): 26300ns
-======== Implicant Step [dash position 21] ========
-Base: 25668400ns
-Opt(merge_bit_high): 26500ns
-"""
-
 data_before_7_soup = """
 ======== Implicant Step [dash position 0] ========
-Base: 8394032ns
-Opt(merge_bit_low1): 262008ns
+Base: 4114259ns
+Opt(merge_bit_low0): 25785ns
+Speedup: 159
 ======== Implicant Step [dash position 1] ========
-Base: 8423581ns
-Opt(merge_bit_low1): 263268ns
+Base: 3715532ns
+Opt(merge_bit_low1): 20038ns
+Speedup: 185
 ======== Implicant Step [dash position 2] ========
-Base: 8636625ns
-Opt(merge_bit_low1): 268866ns
+Base: 4113713ns
+Opt(merge_bit_low2): 14967ns
+Speedup: 274
 ======== Implicant Step [dash position 3] ========
-Base: 8512596ns
-Opt(merge_bit_low3): 13855ns
+Base: 3616164ns
+Opt(merge_bit_low3): 10161ns
+Speedup: 355
 ======== Implicant Step [dash position 4] ========
-Base: 8481690ns
-Opt(merge_bit_low3): 11961ns
+Base: 3699050ns
+Opt(merge_bit_low3): 10912ns
+Speedup: 338
 ======== Implicant Step [dash position 5] ========
-Base: 8455053ns
-Opt(merge_bit_low3): 10977ns
+Base: 3609230ns
+Opt(merge_bit_low3): 10845ns
+Speedup: 332
 ======== Implicant Step [dash position 6] ========
-Base: 8506226ns
-Opt(merge_bit_low3): 11184ns
+Base: 3739921ns
+Opt(merge_bit_low3): 11164ns
+Speedup: 334
 ======== Implicant Step [dash position 7] ========
-Base: 8537812ns
-Opt(Base): 8598996ns
+Base: 3522200ns
+Opt(merge_bit_low7): 10607ns
+Speedup: 332
 ======== Implicant Step [dash position 8] ========
-Base: 8442193ns
-Opt(merge_bit_high): 9420ns
+Base: 3745880ns
+Opt(merge_bit_high): 11051ns
+Speedup: 338
 ======== Implicant Step [dash position 9] ========
-Base: 8424746ns
-Opt(merge_bit_high): 8193ns
+Base: 3583673ns
+Opt(merge_bit_high): 9147ns
+Speedup: 391
 ======== Implicant Step [dash position 10] ========
-Base: 8482930ns
-Opt(merge_bit_high): 8079ns
+Base: 3747700ns
+Opt(merge_bit_high): 10174ns
+Speedup: 368
 ======== Implicant Step [dash position 11] ========
-Base: 8488381ns
-Opt(merge_bit_high): 8332ns
+Base: 3971177ns
+Opt(merge_bit_high): 8829ns
+Speedup: 449
 ======== Implicant Step [dash position 12] ========
-Base: 8899168ns
-Opt(merge_bit_high): 9295ns
+Base: 3802199ns
+Opt(merge_bit_high): 10934ns
+Speedup: 347
 ======== Implicant Step [dash position 13] ========
-Base: 9141013ns
-Opt(merge_bit_high): 10272ns
+Base: 3800225ns
+Opt(merge_bit_high): 11651ns
+Speedup: 326
 ======== Implicant Step [dash position 14] ========
-Base: 9017006ns
-Opt(merge_bit_high): 10444ns
+Base: 3703108ns
+Opt(merge_bit_high): 11161ns
+Speedup: 331
 ======== Implicant Step [dash position 15] ========
-Base: 9126899ns
-Opt(merge_bit_high): 8889ns
+Base: 3699186ns
+Opt(merge_bit_high): 10134ns
+Speedup: 365
 ======== Implicant Step [dash position 16] ========
-Base: 8989062ns
-Opt(merge_bit_high): 9006ns
+Base: 3479760ns
+Opt(merge_bit_high): 9096ns
+Speedup: 382
 ======== Implicant Step [dash position 17] ========
-Base: 9052013ns
-Opt(merge_bit_high): 8778ns
+Base: 3700635ns
+Opt(merge_bit_high): 9814ns
+Speedup: 377
 ======== Implicant Step [dash position 18] ========
-Base: 9024453ns
-Opt(merge_bit_high): 8066ns
+Base: 3702865ns
+Opt(merge_bit_high): 9099ns
+Speedup: 406
 ======== Implicant Step [dash position 19] ========
-Base: 9072278ns
-Opt(merge_bit_high): 7718ns
+Base: 3575954ns
+Opt(merge_bit_high): 9168ns
+Speedup: 390
 ======== Implicant Step [dash position 20] ========
-Base: 9183429ns
-Opt(merge_bit_high): 8232ns
+Base: 3630521ns
+Opt(merge_bit_high): 8672ns
+Speedup: 418
 ======== Implicant Step [dash position 21] ========
-Base: 9190086ns
-Opt(merge_bit_high): 7966ns
+Base: 3718187ns
+Opt(merge_bit_high): 9551ns
+Speedup: 389
 """
 
 data_after_7 = """
@@ -306,7 +259,7 @@ handles = [plt.Rectangle((0, 0), 1, 1, color=grey, label="Base")]
 used = set()
 for label, color in opt_color_map.items():
     if label not in used:
-        handles.append(plt.Rectangle((0, 0), 1, 1, color=color, label=f"Opt({label})"))
+        handles.append(plt.Rectangle((0, 0), 1, 1, color=color, label=f"{label[10:]}"))
         used.add(label)
 
 ax.legend(

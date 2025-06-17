@@ -67,6 +67,7 @@ def _get_memory(impl: str, n: int):
             "positive_bands_opt_bit1",
             "bands_in_block",
             "bands_blocked",
+            "bands_blocked2",
             "bands_aligned",
         ]:
             return 3 * 3**n / 8
@@ -153,7 +154,8 @@ def get_data(
             )
             stdout, err = p.communicate()
             if err:
-                print(f"Error while calling {bold(f'{binary_type}_{impl}')}: {err}")
+                print(
+                    f"Error while calling {bold(f'{binary_type}_{impl}')}: {err}")
                 exit(1)
             p.terminate()
 
@@ -175,11 +177,13 @@ def get_data(
         b_arr.sort()
         disk_arr.sort()
         mid = len(a_arr) // 2
-        a_med = a_arr[mid] if len(a_arr) % 2 else (a_arr[mid - 1] + a_arr[mid]) / 2
-        b_med = b_arr[mid] if len(b_arr) % 2 else (b_arr[mid - 1] + b_arr[mid]) / 2
-        disk_med = disk_arr[mid] if len(disk_arr) % 2 else (disk_arr[mid - 1] + disk_arr[mid]) / 2
+        a_med = a_arr[mid] if len(a_arr) % 2 else (
+            a_arr[mid - 1] + a_arr[mid]) / 2
+        b_med = b_arr[mid] if len(b_arr) % 2 else (
+            b_arr[mid - 1] + b_arr[mid]) / 2
+        disk_med = disk_arr[mid] if len(disk_arr) % 2 else (
+            disk_arr[mid - 1] + disk_arr[mid]) / 2
         dis_arr_res.append(disk_med)
-
 
         if binary_type == "cost":
             res.append(a_med)
@@ -219,7 +223,8 @@ def get_timings(
 ) -> dict[str, list[tuple[int, int]]]:
     timings = {}
     for impl in impls:
-        timings |= get_data("timing", iter, seed, impl["impl"], impl["n"], impl["d"])
+        timings |= get_data("timing", iter, seed,
+                            impl["impl"], impl["n"], impl["d"])
 
     return timings
 
@@ -297,7 +302,8 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[dict], max_n: i
     i = 0
     lines = []
     for impl in impls:
-        runtimes = [1e-9 * x for x in all_runtimes[f"{impl['impl']}-{impl['d']}"]]
+        runtimes = [
+            1e-9 * x for x in all_runtimes[f"{impl['impl']}-{impl['d']}"]]
         (line,) = ax.plot(
             inputs[: impl["n"] - start_n + 1],
             runtimes,
@@ -362,7 +368,8 @@ def plot_performance(
     )
 
     # Plot vector theoretical upper bound
-    ax.axhline(y=pi_vec, color="#666", linestyle="--", linewidth=0.75, alpha=0.75)
+    ax.axhline(y=pi_vec, color="#666", linestyle="--",
+               linewidth=0.75, alpha=0.75)
     ax.annotate(
         text=r"$\pi_{vec}$" + f": {pi_vec} ops/cycle",
         xy=(inputs[-1], pi_vec * 0.95),
@@ -525,7 +532,8 @@ def plot_roofline(
         np.array((angle_data,)),
         np.array([2**start_power, 2**start_power * beta]).reshape((1, 2)),
     )[0]
-    ax.plot([0, 2**11.5 / beta], [0, 2**11.5], lw=0.75, c="#666", ls="--", alpha=0.75)
+    ax.plot([0, 2**11.5 / beta], [0, 2**11.5],
+            lw=0.75, c="#666", ls="--", alpha=0.75)
     ax.annotate(
         xy=(2**start_power, 2**start_power * beta),
         xytext=(2**start_power, 5),
@@ -538,6 +546,7 @@ def plot_roofline(
         rotation=angle,
         rotation_mode="anchor",
     )
+
 
 def plot_disk(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
     ax = init_plot()
@@ -557,7 +566,6 @@ def plot_disk(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
     ax.xaxis.set_ticks(inputs)
     ax.tick_params(axis="x", labelsize=6)
     ax.tick_params(axis="y", labelsize=6)
-
 
     # Plot each implementation
     i = 0
@@ -587,6 +595,7 @@ def plot_disk(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
         ncol=get_plot_cols(len(lines)),
         fontsize=6,
     )
+
 
 def plot_ops(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
     ax = init_plot()
@@ -721,6 +730,22 @@ Examples:
         action="store_true",
     )
 
+    parser.add_argument(
+        "--lt",
+        "--load-timings",
+        dest="load_timings_file",
+        default=None,
+        help="Load timing data from a JSON file instead of running implementations",
+    )
+
+    parser.add_argument(
+        "--lo",
+        "--load-operations",
+        dest="load_operations_file",
+        default=None,
+        help="Load operations data from a JSON file instead of running implementations",
+    )
+
     args, unknown_args = parser.parse_known_args()
     default_n = int(args.default_n)
     default_d = float(args.default_d)
@@ -773,9 +798,23 @@ if __name__ == "__main__":
     output = str(args.output)
     seed = int(args.seed)
     plot_type = str(args.plot_type)
+    load_timings_file = args.load_timings_file
+    load_operations_file = args.load_operations_file
+    run_binary = not (load_timings_file or load_operations_file)
 
-    ops = {}
-    timings = {}
+    if load_timings_file:
+        print(f"Loading timings from {bold(load_timings_file)}")
+        timings = load_data(load_timings_file)
+        impls = [{"impl": k.split(
+            "-")[0], "n": 11+len(v), "d": float(k.split("-")[1])} for k, v in timings.items()]
+        print(impls)
+    if load_operations_file:
+        print(f"Loading operations from {bold(load_operations_file)}")
+        ops = load_data(load_operations_file)
+        impls = [{"impl": k.split(
+            "-")[0], "n": 11+len(v), "d": float(k.split("-")[1])} for k, v in timings.items()]
+        print(impls)
+
     runtimes = {}
     cycles = {}
     performances = {}
@@ -787,8 +826,9 @@ if __name__ == "__main__":
     os.makedirs("out", exist_ok=True)
     match plot_type:
         case "all":
-            ops = get_ops(impls, seed, iter)
-            timings = get_timings(impls, seed, iter)
+            if run_binary:
+                ops = get_ops(impls, seed, iter)
+                timings = get_timings(impls, seed, iter)
 
             runtimes = get_runtimes(timings)
             cycles = get_cycles(timings)
@@ -799,23 +839,27 @@ if __name__ == "__main__":
             gen_ops = True
 
         case "ops":
-            ops = get_ops(impls, seed, iter)
+            if run_binary:
+                ops = get_ops(impls, seed, iter)
             gen_ops = True
 
         case "runtime":
-            timings = get_timings(impls, seed, iter)
+            if run_binary:
+                timings = get_timings(impls, seed, iter)
             runtimes = get_runtimes(timings)
             gen_runtime = True
 
         case "performance":
-            ops = get_ops(impls, seed, iter)
-            timings = get_timings(impls, seed, iter)
+            if run_binary:
+                ops = get_ops(impls, seed, iter)
+                timings = get_timings(impls, seed, iter)
             performances = get_performances(ops, timings)
             gen_performance = True
 
         case "roofline":
-            ops = get_ops(impls, seed, iter)
-            timings = get_timings(impls, seed, iter)
+            if run_binary:
+                ops = get_ops(impls, seed, iter)
+                timings = get_timings(impls, seed, iter)
             performances = get_performances(ops, timings)
             gen_roofline = True
 
@@ -843,9 +887,9 @@ if __name__ == "__main__":
     if gen_roofline:
         plot_roofline(ops, performances, impls)
         save_plot("roofline", output)
-    
+
     if False:
         plot_disk(disk_usage, impls, max_n)
         save_plot("disk", output)
-    
+
     print("Exiting script...")
