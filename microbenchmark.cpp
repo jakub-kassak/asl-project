@@ -16,13 +16,13 @@ typedef struct operations_s {
 extern operations global_operations;
 
 #ifdef COST_ANALYSIS
-// #define COST_ACTIVE true
-// #define ALGO_OP(c) global_operations.algo += (c)
-// #define SUPPORT_OP(c) global_operations.support += (c)
-// #define COST_OP_A(c) global_operations.A += (c)
-// #define COST_OP_B(c) global_operations.B += (c)
-// #define COST_OP_C(c) global_operations.C += (c)
-// #define COST_OP_D(c) global_operations.D += (c)
+#define COST_ACTIVE true
+#define ALGO_OP(c) global_operations.algo += (c)
+#define SUPPORT_OP(c) global_operations.support += (c)
+#define COST_OP_A(c) global_operations.A += (c)
+#define COST_OP_B(c) global_operations.B += (c)
+#define COST_OP_C(c) global_operations.C += (c)
+#define COST_OP_D(c) global_operations.D += (c)
 #else
 #define COST_ACTIVE false
 #define ALGO_OP(c)
@@ -229,7 +229,7 @@ static inline vec mask256(u64 i) {
   u64 bit = (64 - i) % 64;
 
   vec a = _mm256_loadu_si256((const __m256i *)&A[0][0]);
-  SUPPORT_OP(1);
+  SUPPORT_OP(256);
   vec c = _mm256_srli_epi64(a, bit);
   return c;
 }
@@ -269,7 +269,7 @@ void init_swar_consts() {
 }
 
 static inline __m256i extract2(__m256i x2_1, __m256i x2_2) {
-  SUPPORT_OP(11);
+  SUPPORT_OP(11 * 256);
   __m256i lo_byte1 = _mm256_and_si256(x2_1, SWC.BYTE_MASK);
   __m256i hi_byte1 =
       _mm256_srli_epi64(_mm256_andnot_si256(SWC.BYTE_MASK, x2_1), 4);
@@ -289,7 +289,7 @@ static inline __m256i extract2(__m256i x2_1, __m256i x2_2) {
 }
 
 static inline __m256i extract1(__m256i x1_1, __m256i x1_2) {
-  SUPPORT_OP(8);
+  SUPPORT_OP(10 * 256);
   __m256i lo_nib1 = _mm256_and_si256(x1_1, SWC.NIBBLE_MASK);
   __m256i hi_nib1 =
       _mm256_srli_epi64(_mm256_andnot_si256(SWC.NIBBLE_MASK, x1_1), 2);
@@ -303,7 +303,7 @@ static inline __m256i extract1(__m256i x1_1, __m256i x1_2) {
 }
 
 static inline __m256i extract0(__m256i v1, __m256i v2) {
-  SUPPORT_OP(8);
+  SUPPORT_OP(10 * 256);
   __m256i x0_1 = _mm256_and_si256(v1, SWC.EVEN_MASK);
   __m256i x0_2 = _mm256_and_si256(v2, SWC.EVEN_MASK);
 
@@ -415,6 +415,7 @@ static inline void merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   for (; i < body_sz; i += 256) {
     ALGO_OP(2 * 256);
+    SUPPORT_OP(10 * 256);
     // —— First chunk ——
     vec vals0 = _mm256_loadu_si256(prev_ptr++);
     vec part10 = _mm256_and_si256(vals0, mask);
@@ -435,7 +436,6 @@ static inline void merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     // store first 128-bit
     _mm256_storeu_si256((__m256i *)curr_ptr, out);
     curr_ptr += 2;
-    SUPPORT_OP(8);
   }
 }
 
@@ -545,7 +545,7 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   for (; i < body_sz; i += 256) {
     ALGO_OP(2 * 256);
-    SUPPORT_OP(8);
+    SUPPORT_OP(10 * 256);
     // —— First chunk ——
     vec vals0 = _mm256_loadu_si256(prev_ptr++);
     vec part10 = _mm256_and_si256(vals0, mask);
@@ -676,7 +676,7 @@ static inline void merge_bit_low2(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   for (; i < body_sz; i += 256) {
     ALGO_OP(2 * 256);
-    SUPPORT_OP(8);
+    SUPPORT_OP(10 * 256);
     // —— First chunk ——
     vec vals0 = _mm256_loadu_si256(prev_ptr++);
     vec part10 = _mm256_and_si256(vals0, mask);
@@ -802,7 +802,7 @@ static inline void merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 #pragma GCC unroll 4
   for (u64 internal = 0; internal < body_sz; internal += 256) {
     ALGO_OP(2 * 256);
-    SUPPORT_OP(11);
+    SUPPORT_OP(8 * 256);
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
     vec v1 = _mm256_lddqu_si256((vec *)addr(imp, prev_id));
@@ -854,7 +854,7 @@ static inline void merge_bit_low7(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 #pragma GCC unroll 4
   for (u64 internal = 0; internal < body_sz; internal += 256) {
     ALGO_OP(2*256);
-    SUPPORT_OP(7);
+    SUPPORT_OP(5 * 256);
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
     vec v1 = _mm256_lddqu_si256((vec *)addr(imp, prev_id));
@@ -885,7 +885,7 @@ static inline void merge_bit_high(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     // Loop through bits after i (inner body)
     for (int k = 0; k < inner_size; k += 256) {
       ALGO_OP(256);
-      SUPPORT_OP(1);
+      SUPPORT_OP(256);
       // Calculating indices
       size_t dashed_index =
           band_start[dash_n + 1] + block * body_sz + j * inner_size + k;
@@ -1199,33 +1199,27 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
 
   global_operations.algo = 0;
   global_operations.support = 0;
-  // myInt64 start_base, end_base;
   const auto time_start_base = std::chrono::high_resolution_clock::now();
-  // start_base = start_tsc();
   for (int i = 0; i < repetitions; i++) {
     merge_bit_base(0, 0, body_sz, 0, impl_base, dash_pos);
   }
-  // end_base = stop_tsc(start_base);
   const auto time_end_base = std::chrono::high_resolution_clock::now();
   auto duration_ns1 = std::chrono::duration_cast<std::chrono::nanoseconds>(
                          time_end_base - time_start_base)
-                         .count() / 200;
+                         .count();
   uint64_t cycles_base = static_cast<uint64_t>(duration_ns1 * cpu_ghz);
-  // auto base_operations = global_operations;
+  auto base_operations = global_operations;
 
-  // global_operations.algo = 0;
-  // global_operations.support = 0;
-  // myInt64 start_opt, end_opt;
+  global_operations.algo = 0;
+  global_operations.support = 0;
   const auto time_start_opt = std::chrono::high_resolution_clock::now();
-  // start_opt = start_tsc();
   for (int i = 0; i < repetitions; i++) {
     opt_id = merge_bit_opt(0, 0, body_sz, 0, impl_opt, dash_pos);
   }
-  // end_opt = stop_tsc(start_opt);
   const auto time_end_opt = std::chrono::high_resolution_clock::now();
   auto opt_operations = global_operations;
   auto duration_ns2 = std::chrono::duration_cast<std::chrono::nanoseconds>(
-                    time_end_opt - time_start_opt).count() / 200;
+                    time_end_opt - time_start_opt).count();
   uint64_t cycles_opt = static_cast<uint64_t>(duration_ns2 * cpu_ghz);
 
   auto time_base = time_end_base - time_start_base;
@@ -1236,9 +1230,9 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   cout << "Opt(" << optimization[opt_id] << "): " << time_opt / repetitions
        << endl;
   cout << "Cycles base: " << cycles_base << endl;
-  cout << "Operations base: " << body_sz  << endl;
+  cout << "Operations base: " << base_operations.support  << endl;
   cout << "Cycles opt: " << cycles_opt << endl;
-  cout << "Operations opt: " << body_sz << endl;
+  cout << "Operations opt: " << opt_operations.support << endl;
   cout << "Speedup: " << time_base / time_opt << endl;
 }
 
@@ -1410,7 +1404,7 @@ int main(int argc, char **argv) {
     }
 
     if (do_all) {
-      for (size_t i = 0; i < n; i++) {
+      for (size_t i = 0; i < 10; i++) {
         time_impl(n, &impl_base[0], &impl_opt[0], i);
       }
     }

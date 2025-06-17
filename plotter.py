@@ -12,10 +12,11 @@ from secrets import randbelow
 from subprocess import Popen, PIPE
 
 # Defining global variables
-beta = 14.7368
+beta = 9.1429
 pi = 4 * 64
 pi_vec = 3 * 2 * 256
-start_n = 12
+start_n = 0
+N = 20
 colors = [
     "black",
     "darkred",
@@ -59,6 +60,7 @@ def get_plot_cols(size: int):
 
 
 def _get_memory(impl: str, n: int):
+    return 2 ** N
     match impl:
         case _ if impl in ["base", "u64_lattice_bit_ops_reuse"]:
             return 32 * 3 ** (n - 5)
@@ -801,18 +803,19 @@ if __name__ == "__main__":
     load_timings_file = args.load_timings_file
     load_operations_file = args.load_operations_file
     run_binary = not (load_timings_file or load_operations_file)
+    N = int( args.default_n )
 
     if load_timings_file:
         print(f"Loading timings from {bold(load_timings_file)}")
         timings = load_data(load_timings_file)
         impls = [{"impl": k.split(
-            "-")[0], "n": 11+len(v), "d": float(k.split("-")[1])} for k, v in timings.items()]
+            "-")[0], "n": len(v)-1, "d": float(k.split("-")[1])} for k, v in timings.items()]
         print(impls)
     if load_operations_file:
         print(f"Loading operations from {bold(load_operations_file)}")
         ops = load_data(load_operations_file)
         impls = [{"impl": k.split(
-            "-")[0], "n": 11+len(v), "d": float(k.split("-")[1])} for k, v in timings.items()]
+            "-")[0], "n": len(v)-1, "d": float(k.split("-")[1])} for k, v in timings.items()]
         print(impls)
 
     runtimes = {}
