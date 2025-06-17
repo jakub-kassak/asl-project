@@ -88,8 +88,8 @@ int main(int argc, char **argv) {
       cout << "C Operations: " << global_operations.C << endl;
       cout << "D Operations: " << global_operations.D << endl;
     } else {
-      cout << global_operations.support << " ops" << endl;
       cout << global_operations.algo << " ops" << endl;
+      cout << global_operations.support << " ops" << endl;
     }
   } else if (MEMORY_ACTIVE) {
     cout << "Memory Tracking done." << endl;
