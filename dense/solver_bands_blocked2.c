@@ -238,7 +238,7 @@ static inline void merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   if (body_sz == 128) {
     SUPPORT_OP(128 * 4 + 64 * 6);
-    ALGO_OP(64);
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -368,7 +368,7 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   if (body_sz == 128) {
     SUPPORT_OP(256 * 4 + 64 * 6);
-    ALGO_OP(64);
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -499,7 +499,7 @@ static inline void merge_bit_low2(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   if (body_sz == 128) {
     SUPPORT_OP(256 * 4 + 128 * 6);
-    ALGO_OP(64);
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -653,7 +653,7 @@ static inline void merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
 #pragma GCC unroll 4
   for (u64 internal = 0; internal < body_sz; internal += 256) {
-    ALGO_OP(body_sz);
+    ALGO_OP(256);
     SUPPORT_OP(256 * 11);
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
@@ -748,7 +748,6 @@ static inline void merge_bit_high(u64 dash_n, u64 bi, u64 body_sz, u64 block,
       // Getting dashed term
       __m256i zero = _mm256_loadu_si256((__m256i *)(imp + zero_index / 8));
       __m256i one = _mm256_loadu_si256((__m256i *)(imp + one_index / 8));
-      ALGO_OP(256);
       __m256i dashed = _mm256_and_si256(zero, one);
 
       // Storing to implicant
@@ -774,8 +773,6 @@ static inline void merge_bit_base(u64 dash_n, u64 bi, u64 body_sz, u64 block,
         band_start[dash_n] + bi * body_sz * 2 + split_internal; // 01[0]0-
     size_t one =
         band_start[dash_n] + bi * body_sz * 2 + split_internal + bit; // 01[1]0-
-
-    ALGO_OP(1);
     set(imp, dashed, get(imp, one) && get(imp, zero));
   }
 }

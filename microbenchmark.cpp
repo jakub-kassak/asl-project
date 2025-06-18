@@ -386,7 +386,7 @@ static inline void merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   if (body_sz == 128) {
     SUPPORT_OP(10);
-    ALGO_OP(64);
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -414,7 +414,7 @@ static inline void merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   }
 
   for (; i < body_sz; i += 256) {
-    ALGO_OP(2 * 256);
+    ALGO_OP(256);
     SUPPORT_OP(10 * 256);
     // —— First chunk ——
     vec vals0 = _mm256_loadu_si256(prev_ptr++);
@@ -516,7 +516,7 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   if (body_sz == 128) {
     SUPPORT_OP(10);
-    ALGO_OP(64);
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -544,7 +544,7 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   }
 
   for (; i < body_sz; i += 256) {
-    ALGO_OP(2 * 256);
+    ALGO_OP(256);
     SUPPORT_OP(10 * 256);
     // —— First chunk ——
     vec vals0 = _mm256_loadu_si256(prev_ptr++);
@@ -647,7 +647,7 @@ static inline void merge_bit_low2(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   if (body_sz == 128) {
     SUPPORT_OP(10);
-    ALGO_OP(64);
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -675,7 +675,7 @@ static inline void merge_bit_low2(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   }
 
   for (; i < body_sz; i += 256) {
-    ALGO_OP(2 * 256);
+    ALGO_OP(256);
     SUPPORT_OP(10 * 256);
     // —— First chunk ——
     vec vals0 = _mm256_loadu_si256(prev_ptr++);
@@ -801,7 +801,7 @@ static inline void merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
 #pragma GCC unroll 4
   for (u64 internal = 0; internal < body_sz; internal += 256) {
-    ALGO_OP(2 * 256);
+    ALGO_OP(256);
     SUPPORT_OP(8 * 256);
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
@@ -853,7 +853,7 @@ static inline void merge_bit_low7(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   vec mask = _mm256_loadu_si256((vec *)mask_arr);
 #pragma GCC unroll 4
   for (u64 internal = 0; internal < body_sz; internal += 256) {
-    ALGO_OP(2*256);
+    ALGO_OP(256);
     SUPPORT_OP(5 * 256);
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
@@ -896,7 +896,6 @@ static inline void merge_bit_high(u64 dash_n, u64 bi, u64 body_sz, u64 block,
       // Getting dashed term
       __m256i zero = _mm256_loadu_si256((__m256i *)(imp + zero_index / 8));
       __m256i one = _mm256_loadu_si256((__m256i *)(imp + one_index / 8));
-      ALGO_OP(256);
       __m256i dashed = _mm256_and_si256(zero, one);
 
       // Storing to implicant
@@ -911,7 +910,6 @@ static inline void merge_bit_base(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   size_t mask = bit - 1;
 
   for (size_t internal = 0; internal < body_sz; internal++) {
-    ALGO_OP(1);
     SUPPORT_OP(6);
     size_t split_internal = (internal & mask) | ((internal & ~mask) << 1);
 
@@ -937,7 +935,7 @@ static inline u8 merge_bit_opt(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   } else if (dash_pos == 1 && body_sz > 4) {
     opt_id = 2;
     merge_bit_low1(0, 0, body_sz, 0, impl_opt, dash_pos);
-  } else if (dash_pos == 2  && body_sz > 4) {
+  } else if (dash_pos == 2 && body_sz > 4) {
     opt_id = 3;
     merge_bit_low2(0, 0, body_sz, 0, impl_opt, dash_pos);
   } else if (dash_pos >= 3 && dash_pos <= 6 && body_sz > 4) {
@@ -951,7 +949,6 @@ static inline u8 merge_bit_opt(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     merge_bit_high(0, 0, body_sz, 0, impl_opt, dash_pos);
   } else {
     opt_id = 7;
-    merge_bit_base(0, 0, body_sz, 0, impl_opt, dash_pos);
   }
   return opt_id;
 }
@@ -1185,7 +1182,7 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   }
   const size_t body_sz = 1 << (n - 1);
 
-  const int repetitions = 200;
+  const int repetitions = 2000000;
   double cpu_ghz = 3.493474; // CPU frequency in Hz
   const char *optimization[8] = {
       "Base",           "merge_bit_low0", "merge_bit_low1", "merge_bit_low2",
@@ -1194,22 +1191,23 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
 
   // Warm up CPU.
   for (int i = 0; i < repetitions; i++) {
-    merge_bit_base(0, 0, body_sz, 0, impl_opt, dash_pos);
+    merge_bit_opt(0, 0, body_sz, 0, impl_opt, dash_pos);
   }
 
   global_operations.algo = 0;
   global_operations.support = 0;
   const auto time_start_base = std::chrono::high_resolution_clock::now();
-  for (int i = 0; i < repetitions; i++) {
-    merge_bit_base(0, 0, body_sz, 0, impl_base, dash_pos);
-  }
+  // for (int i = 0; i < repetitions; i++) {
+  //   merge_bit_base(0, 0, body_sz, 0, impl_base, dash_pos);
+  // }
   const auto time_end_base = std::chrono::high_resolution_clock::now();
   auto duration_ns1 = std::chrono::duration_cast<std::chrono::nanoseconds>(
-                         time_end_base - time_start_base)
-                         .count();
+                          time_end_base - time_start_base)
+                          .count();
   uint64_t cycles_base = static_cast<uint64_t>(duration_ns1 * cpu_ghz);
   auto base_operations = global_operations;
 
+  opt_id = merge_bit_opt(0, 0, body_sz, 0, impl_opt, dash_pos);
   global_operations.algo = 0;
   global_operations.support = 0;
   const auto time_start_opt = std::chrono::high_resolution_clock::now();
@@ -1219,7 +1217,8 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   const auto time_end_opt = std::chrono::high_resolution_clock::now();
   auto opt_operations = global_operations;
   auto duration_ns2 = std::chrono::duration_cast<std::chrono::nanoseconds>(
-                    time_end_opt - time_start_opt).count();
+                          time_end_opt - time_start_opt)
+                          .count();
   uint64_t cycles_opt = static_cast<uint64_t>(duration_ns2 * cpu_ghz);
 
   auto time_base = time_end_base - time_start_base;
@@ -1230,7 +1229,7 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   cout << "Opt(" << optimization[opt_id] << "): " << time_opt / repetitions
        << endl;
   cout << "Cycles base: " << cycles_base << endl;
-  cout << "Operations base: " << base_operations.support  << endl;
+  cout << "Operations base: " << base_operations.support << endl;
   cout << "Cycles opt: " << cycles_opt << endl;
   cout << "Operations opt: " << opt_operations.support << endl;
   cout << "Speedup: " << time_base / time_opt << endl;
@@ -1384,7 +1383,6 @@ int main(int argc, char **argv) {
     }
   }
 
-
   init_swar_consts();
   init_precomp_arrays(n);
   init_shuffle_mask();
@@ -1417,6 +1415,8 @@ int main(int argc, char **argv) {
       for (size_t i = 0; i < n; i++) {
         time_impl(n, &impl_base[0], &impl_opt[0], i);
       }
+    } else {
+      time_impl(n, &impl_base[0], &impl_opt[0], dash_pos);
     }
   } else {
     if (do_all) {
