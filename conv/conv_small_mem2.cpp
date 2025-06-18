@@ -93,7 +93,7 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
                      const bool verbose, const bool just_time) {
   assert(n <= 8 * sizeof(uint64_t));
 
-  const size_t c = 1 << n;
+  const size_t c = 1ULL << n;
   assert(f.size() == c);
 
   const size_t byte_count = std::max(1ULL, 3 * (1ULL << (n)) / 8);
