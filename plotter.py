@@ -61,11 +61,8 @@ def _get_memory(impl: str, n: int):
     match impl:
         case _ if impl in ["base", "u64_lattice_bit_ops_reuse"]:
             return 32 * 3 ** (n - 5)
-        case _ if impl in [
-            "positive_bands",
-            "positive_bands_opt_bit1",
+        case _ if impl.startswith("positive_bnads") or impl.startswith("bands_blocked") or impl in [
             "bands_in_block",
-            "bands_blocked",
             "bands_aligned",
         ]:
             return 3 * 3**n / 8
