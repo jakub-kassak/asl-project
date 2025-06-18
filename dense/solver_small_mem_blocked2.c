@@ -1032,6 +1032,7 @@ void flush(const size_t body_size, const u64 dash_pattern,
     perror("flush_bits: fwrite header failed");
     exit(2);
   }
+  fflush(f_header);
 
   size_t byte_count = (body_size + 7) / 8;
   size_t total_written = 0;
@@ -1042,6 +1043,7 @@ void flush(const size_t body_size, const u64 dash_pattern,
       perror("flush_bits: fwrite data failed");
       exit(2);
     }
+    fflush(f_data);
     total_written += written;
   }
 }
