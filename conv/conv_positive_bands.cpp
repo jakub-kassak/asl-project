@@ -4,6 +4,8 @@
 #include <cassert>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
+#include <cstring>  // For memset
 
 extern "C" {
 #include "../header/solver_positive_bands.h"
@@ -16,7 +18,7 @@ static uint64_t inv_block_idx(int n, int k, size_t index) {
   if (k == 0)
     return 0;
   if (k == n)
-    return (1 << n) - 1;
+    return (1ULL << n) - 1;
 
   if (binom[n - 1][k] <= index) {
     return (1ULL << (n - 1)) +
@@ -34,7 +36,6 @@ static uni_implicant inv_idx(int n, int k, size_t index) {
   for (int i = 0; i < n; i++) {
     if (dashes >> i & 1) {
       size_t mask = (1 << i) - 1;
-
       body = (body & mask) | ((body & ~mask) << 1);
     }
   }
@@ -51,19 +52,34 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
 
   const size_t byte_count = (std::pow(3, n) + 8 - 1) / 8;
 
-  std::vector<uint8_t> input(byte_count, 0);
+  // Allocate aligned memory for input.
+  uint8_t *input = nullptr;
+  int ret = posix_memalign((void **)&input, 32, byte_count);
+  assert(ret == 0);
+  memset(input, 0, byte_count);
+
+  // Fill input memory.
   for (size_t v = 0; v < c; v++) {
     if (f[v]) {
       input[v / 8] |= 1 << (v % 8);
     }
   }
 
-  uint8_t *output = (uint8_t *)calloc(byte_count, sizeof(uint8_t));
+  // Allocate aligned memory for output.
+  uint8_t *output = nullptr;
+  ret = posix_memalign((void **)&output, 32, byte_count);
+  memset(output, 0, byte_count);
+  assert(ret == 0);
+
   myInt64 start, end;
   const auto time_start = std::chrono::high_resolution_clock::now();
 
   start = start_tsc();
-  solve(n, &input[0], output, verbose);
+  // Ensure input and output are 32-byte aligned.
+  assert(reinterpret_cast<uintptr_t>(input) % 32 == 0);
+  assert(reinterpret_cast<uintptr_t>(output) % 32 == 0);
+
+  solve(n, input, output, verbose);
   end = stop_tsc(start);
 
   const auto time_end = std::chrono::high_resolution_clock::now();
@@ -85,6 +101,10 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
       }
     }
   }
+
+  // Free aligned memory.
+  free(input);
+  free(output);
 
   return {.implicants = implicants,
           .time_taken = time_end - time_start,

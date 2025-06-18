@@ -8,6 +8,7 @@
 
 extern "C" {
 #include "../header/solver_small_mem2.h"
+#include <string.h>
 }
 
 const size_t min_n = 0;
@@ -98,7 +99,11 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
 
   const size_t byte_count = std::max(1ULL, 3 * (1ULL << (n)) / 8);
 
-  std::vector<uint8_t> input(byte_count, 0);
+  uint8_t *input = nullptr;
+  int ret = posix_memalign((void **)&input, 32, byte_count);
+  assert(ret == 0);
+  memset(input, 0, byte_count);
+
   for (size_t v = 0; v < c; v++) {
     if (f[v]) {
       input[v / 8] |= 1 << (v % 8);
@@ -112,7 +117,9 @@ run_result run_solve(const size_t n, const std::vector<bool> &f,
     exit(1);
   }
 
-  uint8_t *output = (uint8_t *)calloc(byte_count, sizeof(uint8_t));
+  uint8_t *output = nullptr;
+  ret = posix_memalign((void **)&output, 32, byte_count);
+  assert(ret == 0);
   myInt64 start, end;
   const auto time_start = std::chrono::high_resolution_clock::now();
 

@@ -1281,10 +1281,18 @@ int main(int argc, char **argv) {
   const size_t byte_count = (std::pow(3, n) + 8 - 1) / 8;
 
   // Consider randomizing values in?
-  std::vector<u8> impl_base(byte_count, 0);
-  std::vector<u8> impl_opt(byte_count, 0);
-  u8 *max_base = (u8 *)(calloc(byte_count, sizeof(u8)));
-  u8 *max_opt = (u8 *)(calloc(byte_count, sizeof(u8)));
+  uint8_t *impl_base = nullptr;
+  int ret = posix_memalign((void **)&impl_base, 32, byte_count);
+  assert(ret == 0);
+  uint8_t *impl_opt = nullptr;
+  ret = posix_memalign((void **)&impl_opt, 32, byte_count);
+  assert(ret == 0);
+  u8 *max_base = nullptr;
+  ret = posix_memalign((void **)&max_base, 32, byte_count);
+  assert(ret == 0);
+  u8 *max_opt = nullptr;
+  ret = posix_memalign((void **)&max_opt, 32, byte_count);
+  assert(ret == 0);
 
   for (size_t v = 0; v < c; v++) {
     if (f[v]) {
@@ -1293,7 +1301,6 @@ int main(int argc, char **argv) {
     }
   }
 
-  uint8_t *output = (uint8_t *)calloc(byte_count, sizeof(uint8_t));
 
   init_swar_consts();
   init_precomp_arrays(n);
@@ -1314,7 +1321,7 @@ int main(int argc, char **argv) {
         }
       }
       if (!correct) {
-        return 0;
+        return 1;
       } else {
         cout << "All correct.\n";
       }
@@ -1336,5 +1343,9 @@ int main(int argc, char **argv) {
     }
   }
 
+  free(impl_base);
+  free(impl_opt);
+  free(max_base);
+  free(max_opt);
   return 0;
 }
