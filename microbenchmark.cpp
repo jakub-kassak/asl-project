@@ -934,10 +934,10 @@ static inline u8 merge_bit_opt(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   if (dash_pos == 0 && body_sz >= 16) {
     opt_id = 1;
     merge_bit_low0(0, 0, body_sz, 0, impl_opt, dash_pos);
-  } else if (dash_pos == 1 && dash_pos <= 6 && body_sz > 4) {
+  } else if (dash_pos == 1 && body_sz > 4) {
     opt_id = 2;
     merge_bit_low1(0, 0, body_sz, 0, impl_opt, dash_pos);
-  } else if (dash_pos == 2 && dash_pos <= 6 && body_sz > 4) {
+  } else if (dash_pos == 2  && body_sz > 4) {
     opt_id = 3;
     merge_bit_low2(0, 0, body_sz, 0, impl_opt, dash_pos);
   } else if (dash_pos >= 3 && dash_pos <= 6 && body_sz > 4) {
@@ -1364,10 +1364,18 @@ int main(int argc, char **argv) {
   const size_t byte_count = (std::pow(3, n) + 8 - 1) / 8;
 
   // Consider randomizing values in?
-  std::vector<u8> impl_base(byte_count, 0);
-  std::vector<u8> impl_opt(byte_count, 0);
-  u8 *max_base = (u8 *)(calloc(byte_count, sizeof(u8)));
-  u8 *max_opt = (u8 *)(calloc(byte_count, sizeof(u8)));
+  uint8_t *impl_base = nullptr;
+  int ret = posix_memalign((void **)&impl_base, 32, byte_count);
+  assert(ret == 0);
+  uint8_t *impl_opt = nullptr;
+  ret = posix_memalign((void **)&impl_opt, 32, byte_count);
+  assert(ret == 0);
+  u8 *max_base = nullptr;
+  ret = posix_memalign((void **)&max_base, 32, byte_count);
+  assert(ret == 0);
+  u8 *max_opt = nullptr;
+  ret = posix_memalign((void **)&max_opt, 32, byte_count);
+  assert(ret == 0);
 
   for (size_t v = 0; v < c; v++) {
     if (f[v]) {
@@ -1376,7 +1384,6 @@ int main(int argc, char **argv) {
     }
   }
 
-  uint8_t *output = (uint8_t *)calloc(byte_count, sizeof(uint8_t));
 
   init_swar_consts();
   init_precomp_arrays(n);
@@ -1390,21 +1397,24 @@ int main(int argc, char **argv) {
       for (size_t dash_pos = 0; dash_pos < n; dash_pos++) {
         merge_bit_base(0, 0, body_sz, 0, &impl_base[0], dash_pos);
         merge_bit_opt(0, 0, body_sz, 0, &impl_opt[0], dash_pos);
-        if (impl_base != impl_opt) {
-          cout << "Correctness check for dash position " << dash_pos
-               << " failed\n";
-          correct = false;
+        for (size_t i = 0; i < c; i++) {
+          if (get(impl_base, i) != get(impl_opt, i)) {
+            cout << "Correctness check for dash position " << dash_pos
+                 << " failed at index " << i << endl;
+            correct = false;
+            break;
+          }
         }
       }
       if (!correct) {
-        return 0;
+        return 1;
       } else {
         cout << "All correct.\n";
       }
     }
 
     if (do_all) {
-      for (size_t i = 0; i < 10; i++) {
+      for (size_t i = 0; i < n; i++) {
         time_impl(n, &impl_base[0], &impl_opt[0], i);
       }
     }
@@ -1419,5 +1429,9 @@ int main(int argc, char **argv) {
     }
   }
 
+  free(impl_base);
+  free(impl_opt);
+  free(max_base);
+  free(max_opt);
   return 0;
 }
