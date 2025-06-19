@@ -396,21 +396,11 @@ std::vector<test_input> make_default_test_cases() {
   res.push_back(make_all_ones_test_case(0));
   res.push_back(make_all_ones_test_case(3));
   res.push_back(make_all_ones_test_case(7));
-  res.push_back(make_pseudorandom_test_case(7, 0.1, 420));
-  res.push_back(make_pseudorandom_test_case(7, 0.5, 420));
-  res.push_back(make_pseudorandom_test_case(7, 0.9, 420));
-  res.push_back(make_pseudorandom_test_case(9, 0.1, 420));
-  res.push_back(make_pseudorandom_test_case(9, 0.5, 420));
-  res.push_back(make_pseudorandom_test_case(9, 0.9, 420));
-  res.push_back(make_pseudorandom_test_case(11, 0.1, 420));
-  res.push_back(make_pseudorandom_test_case(11, 0.5, 420));
-  res.push_back(make_pseudorandom_test_case(11, 0.9, 420));
-  res.push_back(make_pseudorandom_test_case(13, 0.1, 420));
-  res.push_back(make_pseudorandom_test_case(13, 0.5, 420));
-  res.push_back(make_pseudorandom_test_case(13, 0.9, 420));
-  res.push_back(make_pseudorandom_test_case(16, 0.1, 420));
-  res.push_back(make_pseudorandom_test_case(16, 0.5, 420));
-  res.push_back(make_pseudorandom_test_case(16, 0.9, 420));
+  for (const size_t n : { 7, 9, 11, 13, 16 }) {
+    for (const double d : { 0.1, 0.5, 0.9 }) {
+      res.push_back(make_pseudorandom_test_case(n, d, 420));
+    }
+  }
 
   {
     // this is the example from the readme of the hellman/Quine-McCluskey repo

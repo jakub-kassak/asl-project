@@ -7,19 +7,16 @@
 #include "../tsc_x86.h"
 #include "../utils/utils.h"
 
+#include "types.h"
+#include "utils_print.h"
+#include "utils_arith.h"
+#include "utils_bit_access.h"
+
 /**
  * Based on `solver_small_mem_blocked2.c`
  *
  * Change: Using 2^{n+1} memory.
  */
-
-typedef uint8_t u8;
-typedef uint16_t u16;
-typedef uint32_t u32;
-typedef uint64_t u64;
-typedef __m256i vec;
-
-#define addr(arr, i) (((uint64_t *)((size_t)(arr) + ((i) / 8))))
 
 const u64 b_msk[] = {
     0b0101010101010101010101010101010101010101010101010101010101010101ULL,
@@ -28,33 +25,6 @@ const u64 b_msk[] = {
     0b0000000011111111000000001111111100000000111111110000000011111111ULL,
     0b0000000000000000111111111111111100000000000000001111111111111111ULL,
 };
-
-static inline uint64_t min(uint64_t a, uint64_t b) { return (a < b) ? a : b; }
-
-// From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline bool get(const uint8_t *const arr, const size_t i) {
-  SUPPORT_OP(4);
-  size_t id = i / 8;
-  size_t offset = i % 8;
-  return 1 & (arr[id] >> offset);
-}
-
-// From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline void set(uint8_t *const arr, const size_t i, const bool val) {
-  SUPPORT_OP(7);
-  size_t id = i / 8;
-  size_t offset = i % 8;
-  arr[id] &= ~(1 << offset);
-  arr[id] |= val << offset;
-}
-
-static inline void print_bin(u64 x, const char *name) {
-  printf("%s ", name);
-  for (int i = 0; i < 64; i++) {
-    printf(" %ld,", (x >> i) & 1);
-  }
-  printf("\n");
-}
 
 static inline vec mask256(u64 i) {
   const u64 A[3][4] __attribute__((aligned(32))) = {
@@ -730,9 +700,9 @@ static inline bool merge_bit_base(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     size_t one =
         band_start[dash_n] + bi * body_sz * 2 + split_internal + bit; // 01[1]0-
     ALGO_OP(1);
-    bool is_imp = get(imp, one) && get(imp, zero);
+    bool is_imp = get_bit(imp, one) && get_bit(imp, zero);
     any_imp |= is_imp;
-    set(imp, dashed, is_imp);
+    set_bit(imp, dashed, is_imp);
   }
   return any_imp > 0;
 }
@@ -954,74 +924,17 @@ static inline bool remove_bit_base(u8 *implicant, int bits, size_t *index,
   bool any_maximal = false;
   u8 *maximal = implicant + (band_size + 7) / 8;
   for (; *index < band_size; *index += 1) {
-    bool is_maximal = get(implicant, band_start[dashes] + *index);
+    bool is_maximal = get_bit(implicant, band_start[dashes] + *index);
     for (int b = 0; b < bits; b++) {
       ALGO_OP(1);
-      is_maximal &= !get(implicant, band_start[dashes] + (*index ^ (1ULL << b)));
+      is_maximal &= !get_bit(implicant, band_start[dashes] + (*index ^ (1ULL << b)));
     }
 
     ALGO_OP(1);
     any_maximal |= is_maximal;
-    set(maximal, band_start[dashes] + *index, is_maximal);
+    set_bit(maximal, band_start[dashes] + *index, is_maximal);
   }
   return any_maximal;
-}
-
-void print_dash_pat(u64 n, u64 dash_pat) {
-  for (int i = n - 1; i >= 0; i--) {
-    if (dash_pat >> i & 1)
-      printf("-");
-    else
-      printf("x");
-  }
-  printf("\n");
-}
-
-void print_implicant(u64 n, u64 dashes, u64 body) {
-  for (int i = n - 1; i >= 0; i--) {
-    if (dashes >> i & 1)
-      printf("-");
-    else if (body >> i & 1)
-      printf("1");
-    else
-      printf("0");
-  }
-  printf("\n");
-}
-
-void print_implicants(u64 body_size, u8 *maximal, u64 dash_pat, u64 n) {
-  for (int i = 0; i < body_size; i++) {
-    if (get(maximal, i)) {
-      u64 body = i;
-      for (int j = 0; j < n; j++) {
-        if (dash_pat >> j & 1) {
-          size_t mask = (1ULL << j) - 1;
-
-          body = (body & mask) | ((body & ~mask) << 1);
-        }
-      }
-      printf("Implicant: ");
-      print_implicant(n, dash_pat, body);
-      continue;
-    }
-  }
-}
-
-void print_array(u8 *arr, size_t size) {
-  for (size_t i = 0; i < size; i++) {
-    if (!get(arr, i))
-      continue;
-    for (size_t j = 0; j < 4; j++) {
-      printf("%ld", i >> (3 - j) & 1);
-    }
-    printf(": | ");
-    if (get(arr, i))
-      printf("1");
-    else
-      printf("0");
-    printf("\n");
-  }
-  printf("\n");
 }
 
 static void flush(const size_t body_size, const u64 dash_pattern,
