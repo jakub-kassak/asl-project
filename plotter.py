@@ -336,7 +336,7 @@ def plot_performance(
     ax.minorticks_off()
 
     # Set labels
-    ax.xaxis.label.set(text="Input Size (n)", size=8)
+    ax.xaxis.label.set(text="Kernel type", size=8)
     ax.yaxis.label.set(
         text="Ryzen 7600 @ 3.8 GHz; compiled with gcc 13.3.0\nPerformance (Ops/Cycle)",
         rotation="horizontal",
@@ -395,7 +395,7 @@ def plot_performance(
             ls="solid",
             marker="o",
             markersize=3,
-            label=f"{impl['impl']}-{impl['d']}",
+            label=f"{impl['impl']}",
         )
         lines.append(line)
         i += 1
