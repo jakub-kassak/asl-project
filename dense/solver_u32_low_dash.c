@@ -6,11 +6,8 @@
 #include "../memory.h"
 #include "../utils/utils.h"
 #include <immintrin.h>
+#include "types.h"
 
-typedef uint8_t u8;
-typedef uint64_t u64;
-typedef uint32_t u32;
-typedef __m256i vec;
 typedef result_t term_set_t;
 
 #define addr(arr, i) (((uint64_t *)((size_t)(arr) + ((i) / 8))))

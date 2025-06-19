@@ -5,10 +5,8 @@
 #include "../tsc_x86.h"
 #include "../utils/utils.h"
 #include <immintrin.h>
+#include "types.h"
 
-typedef uint8_t u8;
-typedef uint64_t u64;
-typedef uint32_t u32;
 
 #define get8(arr, i) (((uint64_t *)((size_t)(arr) + ((i) / 8))))
 #define acc8(arr, i) *get8(arr, i)

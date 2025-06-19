@@ -6,6 +6,7 @@
 #include "../utils/utils.h"
 #include <assert.h>
 #include <immintrin.h>
+#include "types.h"
 
 /**
  * Based on `solver_small_mem2.c`
@@ -13,11 +14,6 @@
  * Change: switching from not_implicant to implicant
  */
 
-typedef uint8_t u8;
-typedef uint16_t u16;
-typedef uint32_t u32;
-typedef uint64_t u64;
-typedef __m256i vec;
 
 #define addr(arr, i) (((uint64_t *)((size_t)(arr) + ((i) / 8))))
 

@@ -6,6 +6,7 @@
 #include "../timing.h"
 #include "../tsc_x86.h"
 #include "../utils/utils.h"
+#include "types.h"
 
 /**
  * Based on `solver_positive_bands_opt_bit1.c`
@@ -14,11 +15,6 @@
  * to use a pattern similar to the one found for lattice.
  */
 
-typedef uint8_t u8;
-typedef uint16_t u16;
-typedef uint32_t u32;
-typedef uint64_t u64;
-typedef __m256i vec;
 
 #define addr(arr, i) (((uint64_t *)((size_t)(arr) + ((i) / 8))))
 #define acc8(arr, i) *addr(arr, i)
