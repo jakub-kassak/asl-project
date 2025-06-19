@@ -12,10 +12,11 @@ from secrets import randbelow
 from subprocess import Popen, PIPE
 
 # Defining global variables
-beta = 9.1429
-pi = 4 * 64
-pi_vec = 3 * 2 * 256
-start_n = 0
+# beta = 14.7368
+beta = 9.1429  # 32 / 3.5
+pi = 64 * 4
+pi_vec = 256 * 3
+start_n = 5
 N = 20
 colors = [
     "black",
@@ -56,7 +57,7 @@ def get_plot_cols(size: int):
     # if size % 4 < 3:
     #     return 3
     # return 4
-    return 3
+    return 2
 
 
 def _get_memory(impl: str, n: int):
@@ -64,15 +65,16 @@ def _get_memory(impl: str, n: int):
     match impl:
         case _ if impl in ["base", "u64_lattice_bit_ops_reuse"]:
             return 32 * 3 ** (n - 5)
-        case _ if impl in [
-            "positive_bands",
-            "positive_bands_opt_bit1",
-            "bands_in_block",
-            "bands_blocked",
-            "bands_blocked2",
-            "bands_aligned",
-        ]:
-            return 3 * 3**n / 8
+        case _ if (
+            impl.startswith("positive_bands")
+            or impl.startswith("bands_blocked")
+            or impl
+            in [
+                "bands_in_block",
+                "bands_aligned",
+            ]
+        ):
+            return 2 * 3 * 3**n / 8
         case _ if impl in ["small_mem", "small_mem2", "small_mem_blocked"]:
             return 3 * 2**n / 8
         case _:
@@ -267,7 +269,7 @@ def get_performances(
 
 def init_plot():
     # Init (sub)plot
-    _, ax = plt.subplots(figsize=(2100 * px, 1680 * px))
+    _, ax = plt.subplots(figsize=(2250 * px, 1800 * px))
     ax.set_facecolor((0.9, 0.9, 0.9))
     ax.spines["top"].set_visible(False)
     ax.spines["left"].set_visible(False)
@@ -278,27 +280,27 @@ def init_plot():
 def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[dict], max_n: int):
     ax = init_plot()
     # Set labels
-    ax.xaxis.label.set(text="Input Size (n)", size=8)
+    ax.xaxis.label.set(text="Input Size (n)", size=16)
     ax.yaxis.label.set(
         text="Ryzen 7600 @ 3.8 GHz; compiled with gcc 13.3.0\nRuntime (s)",
         rotation="horizontal",
         ha="left",
-        size=8,
+        size=16,
     )
-    ax.yaxis.set_label_coords(-0.045, 1.0)
+    ax.yaxis.set_label_coords(-0.06, 1.0)
 
     # Set ticks & horizontal lines
     ax.set_yscale("log", base=10)
     ax.minorticks_off()
     inputs = [x for x in range(start_n, max_n + 1)]
-    y_ticks = [10**x for x in range(-7, 5)]
+    y_ticks = [10**x for x in range(-7, 4)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
-    ax.tick_params(axis="x", labelsize=6)
-    ax.tick_params(axis="y", labelsize=6)
+    ax.tick_params(axis="x", labelsize=14)
+    ax.tick_params(axis="y", labelsize=14)
 
     for y_tick in y_ticks:
-        ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=0.5)
+        ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=1)
 
     # Plot each implementation
     i = 0
@@ -311,8 +313,9 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[dict], max_n: i
             runtimes,
             c=colors[i % len(colors)],
             ls="dotted" if impl["impl"] == "bands_no_work" else "solid",
+            lw=2.5,
             marker="o",
-            markersize=3,
+            markersize=5,
             label=f"{impl['impl']}-{impl['d']}",
         )
         lines.append(line)
@@ -320,11 +323,12 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[dict], max_n: i
 
     ax.legend(
         handles=lines,
+        handlelength=1,
         loc="upper center",
         facecolor="none",
         edgecolor="none",
         ncol=get_plot_cols(len(lines)),
-        fontsize=6,
+        fontsize=14,
     )
 
 
@@ -336,49 +340,48 @@ def plot_performance(
     ax.minorticks_off()
 
     # Set labels
-    ax.xaxis.label.set(text="Kernel type", size=8)
+    ax.xaxis.label.set(text="Input Size (n)", size=16)
     ax.yaxis.label.set(
         text="Ryzen 5600 @ 3.5 GHz; DDR4 RAM @ 3600 MT/S\n",
         rotation="horizontal",
         ha="left",
-        size=8,
+        size=16,
     )
-    ax.yaxis.set_label_coords(-0.05, 1.0)
+    ax.yaxis.set_label_coords(-0.06, 1.0)
 
     # Set ticks & horizontal lines
     inputs = [x for x in range(start_n, max_n + 1)]
-    y_ticks = [2**x for x in range(-5, 13)]
+    y_ticks = [2**x for x in range(-5, 15, 2)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
-    ax.tick_params(axis="x", labelsize=6)
-    ax.tick_params(axis="y", labelsize=6)
+    ax.tick_params(axis="x", labelsize=14)
+    ax.tick_params(axis="y", labelsize=14)
 
     for y_tick in y_ticks:
-        ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=0.5)
+        ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=1)
 
     # ========================= BOUNDS ========================= #
 
     # Plot scalar theoretical upper bound
-    ax.axhline(y=pi, color="#666", linestyle="--", linewidth=0.75, alpha=0.75)
+    ax.axhline(y=pi, color="#666", linestyle="--", linewidth=1.25, alpha=0.75)
     ax.annotate(
         text=r"$\pi$" + f": {pi} ops/cycle",
-        xy=(inputs[-1], pi * 0.95),
-        ha="right",
+        xy=(inputs[0], pi * 0.95),
+        ha="left",
         va="top",
         color="#666",
-        size=6,
+        size=10,
     )
 
     # Plot vector theoretical upper bound
-    ax.axhline(y=pi_vec, color="#666", linestyle="--",
-               linewidth=0.75, alpha=0.75)
+    ax.axhline(y=pi_vec, color="#666", linestyle="--", linewidth=1.25, alpha=0.75)
     ax.annotate(
         text=r"$\pi_{vec}$" + f": {pi_vec} ops/cycle",
-        xy=(inputs[-1], pi_vec * 0.95),
-        ha="right",
+        xy=(inputs[0], pi_vec * 0.95),
+        ha="left",
         va="top",
         color="#666",
-        size=6,
+        size=10,
     )
 
     # ========================= PLOT ========================= #
@@ -393,9 +396,202 @@ def plot_performance(
             performances,
             c=colors[i % len(colors)],
             ls="solid",
+            lw=2.5,
+            marker="o",
+            markersize=5,
+            label=f"{impl['impl']}",
+        )
+        lines.append(line)
+        i += 1
+
+    ax.legend(
+        handles=lines,
+        handlelength=1,
+        loc="upper center",
+        facecolor="none",
+        edgecolor="none",
+        ncol=get_plot_cols(len(lines)),
+        fontsize=14,
+    )
+
+
+def plot_roofline(
+    all_ops: dict[str, list[int]],
+    all_performances: dict[str, list[float]],
+    impls: list[dict],
+):
+    ax = init_plot()
+    # Set labels
+    ax.xaxis.label.set(text="I(n) [ops / bytes]", size=16)
+    ax.yaxis.label.set(
+        text="Ryzen 5600 @ 3.5 GHz; DDR4 RAM @ 3600 MT/S\n"
+        + "P(n) [ops / cycle] "
+        + "("
+        + r"$\beta$"
+        + f" = {beta} bytes/cycle)",
+        rotation="horizontal",
+        ha="left",
+        size=16,
+    )
+    ax.yaxis.set_label_coords(-0.06, 1.0)
+
+    # Set scales (log-log)
+    ax.set_xscale("log", base=2)
+    ax.set_yscale("log", base=2)
+
+    # ========================= TICKS ========================= #
+
+    locator = ticker.LogLocator(base=2, subs=(1.0,), numticks=1000)
+    ax.xaxis.set_major_locator(locator)
+
+    y_ticks = [2**x for x in range(-5, 15, 2)]
+    ax.yaxis.set_ticks(y_ticks)
+    for y in y_ticks:
+        ax.axhline(y=y, ls="-", lw=1, c="white")
+
+    ax.tick_params(axis="x", labelsize=14)
+    ax.tick_params(axis="y", labelsize=14)
+    ax.grid(True, linestyle="-", c="white", lw=1, zorder=10)
+
+    # ========================= PLOT ========================= #
+
+    i = 0
+    lines = []
+    for impl in impls:
+        performances = all_performances[f"{impl['impl']}-{impl['d']}"]
+        ops = all_ops[f"{impl['impl']}-{impl['d']}"]
+        intensities = get_intensities(impl["impl"], ops, impl["n"])
+        (line,) = ax.plot(
+            intensities,
+            performances,
+            color=colors[i % len(colors)],
+            lw=2.5,
+            marker="o",
+            markersize=5,
+            mew=1,
+            label=f"{impl['impl']}-{impl['d']}",
+        )
+        lines.append(line)
+
+        # Annotate first & last input size (n)
+        ax.annotate(
+            xy=(intensities[0], performances[0]),
+            xytext=(intensities[0], performances[0] * 0.9),
+            text=str(start_n),
+            size=10,
+            va="top",
+            ha="center",
+            c=colors[i % len(colors)],
+        )
+        ax.annotate(
+            xy=(intensities[-1], performances[-1]),
+            xytext=(intensities[-1], performances[-1] * 1.1),
+            text=f"{impl['n']}",
+            size=10,
+            va="bottom",
+            ha="center",
+            c=colors[i % len(colors)],
+        )
+
+        i += 1
+
+    ax.legend(
+        handles=lines,
+        handlelength=1,
+        loc="upper center",
+        facecolor="none",
+        edgecolor="none",
+        ncol=get_plot_cols(len(impls)),
+        fontsize=14,
+    )
+
+    # ========================= BOUNDS ========================= #
+
+    current_xlim = ax.get_xlim()
+    start_power = np.floor(np.log2(current_xlim[0]) - 1e-9)
+    end_power = np.ceil(np.log2(current_xlim[1]) + 1e-9)
+    ax.set_xlim(2**start_power, 2**end_power)
+
+    # Scalar perf bound
+    ax.axhline(y=pi, lw=1.25, c="#666", ls="--", alpha=0.75)
+    ax.annotate(
+        xy=(2**end_power * 0.9, pi * 0.9),
+        text=r"$\pi$" + f": {pi} ops/cycle",
+        size=10,
+        ha="right",
+        va="top",
+        c="#666",
+    )
+
+    # Vector perf bound
+    ax.axhline(y=pi_vec, lw=1.25, c="#666", ls="--", alpha=0.75)
+    ax.annotate(
+        xy=(2**end_power * 0.9, pi_vec * 0.9),
+        text=r"$\pi_{vec}$" + f": {pi_vec} ops/cycle",
+        size=10,
+        ha="right",
+        va="top",
+        c="#666",
+    )
+
+    # Membw bound
+    p0 = (0, 0)
+    p1 = (1, beta)
+    angle_data = np.degrees(np.arctan2(p1[1] - p0[0], p1[0] - p0[0]))
+    angle = ax.transData.transform_angles(
+        np.array((angle_data,)),
+        np.array([2**start_power, 2**start_power * beta]).reshape((1, 2)),
+    )[0]
+    ax.plot([0, pi_vec / beta], [0, pi_vec], lw=1.25, c="#666", ls="--", alpha=0.75)
+    ax.annotate(
+        xy=(2**start_power, 2**start_power * beta),
+        xytext=(2**start_power, 0),
+        text=r"$\pi_{membw}$: $P \leq \beta I$",
+        size=10,
+        ha="left",
+        va="top",
+        c="#666",
+        textcoords="offset points",
+        rotation=angle,
+        rotation_mode="anchor",
+    )
+
+
+def plot_disk(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
+    ax = init_plot()
+    # Set labels
+    ax.xaxis.label.set(text="Input Size (n)", size=8)
+    ax.yaxis.label.set(
+        text="Ryzen 7600 @ 3.8 GHz; compiled with gcc 13.3.0\nDisk Write (bytes) / $3^n/\sqrt{n}$",
+        rotation="horizontal",
+        ha="left",
+        size=16,
+    )
+    ax.yaxis.set_label_coords(-0.06, 1.0)
+
+    # Set ticks & horizontal lines
+    ax.minorticks_off()
+    inputs = [x for x in range(start_n, max_n + 1)]
+    ax.xaxis.set_ticks(inputs)
+    ax.tick_params(axis="x", labelsize=6)
+    ax.tick_params(axis="y", labelsize=6)
+
+    # Plot each implementation
+    i = 0
+    lines = []
+    for impl in impls:
+        ops = [x for x in all_ops[f"{impl['impl']}-{impl['d']}"]]
+        if any(map(lambda x: np.isnan(x), ops)):
+            continue
+        ops = list(x / (3**n / np.sqrt(n)) for x, n in zip(ops, inputs))
+        (line,) = ax.plot(
+            inputs[: impl['n'] - start_n + 1],
+            ops,
+            c=colors[i % len(colors)],
+            ls="solid",
             marker="o",
             markersize=3,
-            label=f"{impl['impl']}",
+            label=f"{impl['impl']}-{impl['d']}",
         )
         lines.append(line)
         i += 1
@@ -410,152 +606,12 @@ def plot_performance(
     )
 
 
-def plot_roofline(
-    all_ops: dict[str, list[int]],
-    all_performances: dict[str, list[float]],
-    impls: list[dict],
-):
-    ax = init_plot()
-    # Set labels
-    ax.xaxis.label.set(text="I(n) [ops / bytes]", size=8)
-    ax.yaxis.label.set(
-        text="Ryzen 5600 @ 3.5 GHz; DDR4 RAM @ 3600 MT/S\n"
-        + r"($\pi$ = 4 ops/cycle; $\beta$ = 14.7368 bytes/cycle)"
-        + "\n"
-        + "P(n) [ops / cycle]",
-        rotation="horizontal",
-        ha="left",
-        size=8,
-    )
-    ax.yaxis.set_label_coords(-0.04, 1.0)
-
-    # Set scales (log-log)
-    ax.set_xscale("log", base=2)
-    ax.set_yscale("log", base=2)
-
-    # ========================= TICKS ========================= #
-
-    locator = ticker.LogLocator(base=2, subs=(1.0,), numticks=1000)
-    ax.xaxis.set_major_locator(locator)
-
-    y_ticks = [2**x for x in range(-5, 13, 2)]
-    ax.yaxis.set_ticks(y_ticks)
-    for y in y_ticks:
-        ax.axhline(y=y, ls="-", lw=0.5, c="white")
-
-    ax.tick_params(axis="x", labelsize=8)
-    ax.tick_params(axis="y", labelsize=8)
-    ax.grid(True, linestyle="-", c="white", lw=0.5, zorder=10)
-
-    # ========================= PLOT ========================= #
-
-    i = 0
-    lines = []
-    for impl in impls:
-        performances = all_performances[f"{impl['impl']}-{impl['d']}"]
-        ops = all_ops[f"{impl['impl']}-{impl['d']}"]
-        intensities = get_intensities(impl["impl"], ops, impl["n"])
-        (line,) = ax.plot(
-            intensities,
-            performances,
-            color=colors[i % len(colors)],
-            marker="o",
-            markersize=3,
-            mew=1,
-            label=f"{impl['impl']}-{impl['d']}",
-        )
-        lines.append(line)
-
-        # Annotate first & last input size (n)
-        ax.annotate(
-            xy=(intensities[0], performances[0]),
-            xytext=(intensities[0], performances[0] * 0.9),
-            text=str(start_n),
-            size=6,
-            va="top",
-            ha="center",
-            c=colors[i % len(colors)],
-        )
-        ax.annotate(
-            xy=(intensities[-1], performances[-1]),
-            xytext=(intensities[-1], performances[-1] * 1.1),
-            text=f"{impl['n']}",
-            size=6,
-            va="bottom",
-            ha="center",
-            c=colors[i % len(colors)],
-        )
-
-        i += 1
-
-    ax.legend(
-        handles=lines,
-        loc="upper center",
-        facecolor="none",
-        edgecolor="none",
-        ncol=get_plot_cols(len(impls)),
-        fontsize=6,
-    )
-
-    # ========================= BOUNDS ========================= #
-
-    current_xlim = ax.get_xlim()
-    start_power = np.floor(np.log2(current_xlim[0]) - 1e-9)
-    end_power = np.ceil(np.log2(current_xlim[1]) + 1e-9)
-    ax.set_xlim(2**start_power, 2**end_power)
-
-    # Scalar perf bound
-    ax.axhline(y=pi, lw=0.75, c="#666", ls="--", alpha=0.75)
-    ax.annotate(
-        xy=(2**end_power * 0.9, pi - 0.2),
-        text=r"$\pi$" + f": {pi} ops/cycle",
-        size=6,
-        ha="right",
-        va="top",
-        c="#666",
-    )
-
-    # Vector perf bound
-    ax.axhline(y=pi_vec, lw=0.75, c="#666", ls="--", alpha=0.75)
-    ax.annotate(
-        xy=(2**end_power * 0.9, pi_vec + 60),
-        text=r"$\pi_{vec}$" + f": {pi_vec} ops/cycle",
-        size=6,
-        ha="right",
-        va="bottom",
-        c="#666",
-    )
-
-    # Membw bound
-    p0 = (0, 0)
-    p1 = (1, beta)
-    angle_data = np.degrees(np.arctan2(p1[1] - p0[0], p1[0] - p0[0]))
-    angle = ax.transData.transform_angles(
-        np.array((angle_data,)),
-        np.array([2**start_power, 2**start_power * beta]).reshape((1, 2)),
-    )[0]
-    ax.plot([0, 2**11.5 / beta], [0, 2**11.5],
-            lw=0.75, c="#666", ls="--", alpha=0.75)
-    ax.annotate(
-        xy=(2**start_power, 2**start_power * beta),
-        xytext=(2**start_power, 5),
-        text=r"$\pi_{membw}$: $P \leq \beta I$",
-        size=6,
-        ha="left",
-        va="bottom",
-        c="#666",
-        textcoords="offset points",
-        rotation=angle,
-        rotation_mode="anchor",
-    )
-
-
 def plot_disk(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
     ax = init_plot()
     # Set labels
-    ax.xaxis.label.set(text="Input Size (n)", size=8)
+    ax.xaxis.label.set(text="Input Size (n)", size=16)
     ax.yaxis.label.set(
-        text="Ryzen 7600 @ 3.8 GHz; compiled with gcc 13.3.0\nDisk Write (bytes) / $3^n/\sqrt{n}$",
+        text="Ryzen 5600 @ 3.8 GHz; compiled with gcc 13.3.0\nDisk Write (bytes) / $3^n/\sqrt{n}$",
         rotation="horizontal",
         ha="left",
         size=8,
@@ -602,22 +658,22 @@ def plot_disk(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
 def plot_ops(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
     ax = init_plot()
     # Set labels
-    ax.xaxis.label.set(text="Input Size (n)", size=8)
+    ax.xaxis.label.set(text="Input Size (n)", size=16)
     ax.yaxis.label.set(
         text="Ryzen 7600 @ 3.8 GHz; compiled with gcc 13.3.0\nOperations / $n\cdot 3^n$",
         rotation="horizontal",
         ha="left",
-        size=8,
+        size=16,
     )
-    ax.yaxis.set_label_coords(-0.045, 1.0)
+    ax.yaxis.set_label_coords(-0.06, 1.0)
 
     # Set ticks & horizontal lines
     inputs = [x for x in range(start_n, max_n + 1)]
     y_ticks = [0.25 * x for x in range(0, 9)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
-    ax.tick_params(axis="x", labelsize=6)
-    ax.tick_params(axis="y", labelsize=6)
+    ax.tick_params(axis="x", labelsize=12)
+    ax.tick_params(axis="y", labelsize=12)
 
     for y_tick in y_ticks:
         ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=0.5)
@@ -646,7 +702,7 @@ def plot_ops(all_ops: dict[str, list[int]], impls: list[dict], max_n: int):
         facecolor="none",
         edgecolor="none",
         ncol=get_plot_cols(len(lines)),
-        fontsize=6,
+        fontsize=10,
     )
 
 
@@ -657,7 +713,7 @@ def save_plot(plot_type, name):
         format="png",
         dpi=300,
         bbox_inches="tight",
-        pad_inches=0.2,
+        pad_inches=0.25,
     )
     plt.show()
     plt.close()
