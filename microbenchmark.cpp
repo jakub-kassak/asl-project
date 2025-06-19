@@ -1208,6 +1208,7 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
     merge_bit_opt(0, 0, body_sz, 0, impl_opt, dash_pos);
   }
 
+  merge_bit_base(0, 0, body_sz, 0, impl_base, dash_pos);
   global_operations.algo = 0;
   global_operations.support = 0;
   const auto time_start_base = std::chrono::high_resolution_clock::now();
@@ -1270,6 +1271,8 @@ void time_max(size_t n, u8 *impl_base, u8 *impl_opt, u8 *max_base, u8 *max_opt,
     remove_bit_base(max_opt, impl_opt, n, &index, body_sz, 0);
   }
 
+  // load the cache
+  remove_bit_base(max_base, impl_base, n, &index, body_sz, 0);
   global_operations.algo = 0;
   global_operations.support = 0;
   const auto time_start_base = std::chrono::high_resolution_clock::now();
@@ -1284,6 +1287,9 @@ void time_max(size_t n, u8 *impl_base, u8 *impl_opt, u8 *max_base, u8 *max_opt,
   uint64_t cycles_base = static_cast<uint64_t>(duration_ns1 * cpu_ghz);
   auto base_operations = global_operations;
 
+  // load the cache
+  index = 0;
+  remove_bit_u256_blocked(max_opt, impl_opt, n, &index, body_sz, 0);
   global_operations.algo = 0;
   global_operations.support = 0;
   const char *optimization = "none";
@@ -1453,7 +1459,7 @@ int main(int argc, char **argv) {
     }
 
     if (do_all) {
-      for (size_t i = 0; i < 8; i++) {
+      for (size_t i = 0; i <= 8; i++) {
         time_impl(n, &impl_base[0], &impl_opt[0], i);
       }
     } else {
