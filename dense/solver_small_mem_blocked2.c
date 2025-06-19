@@ -687,7 +687,7 @@ static inline bool merge_bit_low7(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 static inline bool merge_bit_high(u64 dash_n, u64 bi, u64 body_sz, u64 block,
                                   u8 *imp, size_t bit_pow) {
   __m256i any_imp = _mm256_setzero_si256();
-  size_t inner_size = 1 << bit_pow;
+  size_t inner_size = 1ULL << bit_pow;
   size_t outer_size = inner_size << 1;
   // Loop through the bits before i
   for (int j = 0; j < body_sz >> bit_pow; j++) {
@@ -767,7 +767,7 @@ static inline __m256i remove_bit_u256_local(__m256i imp) {
   };
 
   for (int b = 0; b < 3; b++) {
-    int shift = 1 << b;
+    int shift = 1ULL << b;
     is_maximal = _mm256_andnot_si256(
         _mm256_slli_epi64(_mm256_and_si256(imp, masks[b]), shift), is_maximal);
     is_maximal = _mm256_andnot_si256(
@@ -808,7 +808,7 @@ static inline bool rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
       __m256i is_maximal = remove_bit_u256_local(imp);
 
       for (int b = 0; b < bits; b++) {
-        size_t other_actual_index = ((offset + i) ^ (1 << b)) << 5;
+        size_t other_actual_index = ((offset + i) ^ (1ULL << b)) << 5;
         __m256i other_impl =
             _mm256_loadu_si256((__m256i *)&implicant[other_actual_index]);
 
@@ -824,10 +824,10 @@ static inline bool rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
   }
 
   rec_remove_vec(maximal, implicant, bits - 1, offset, false);
-  rec_remove_vec(maximal, implicant, bits - 1, offset ^ (1 << (bits - 1)),
+  rec_remove_vec(maximal, implicant, bits - 1, offset ^ (1ULL << (bits - 1)),
                  false);
 
-  size_t other_offset = offset ^ (1 << (bits - 1));
+  size_t other_offset = offset ^ (1ULL << (bits - 1));
   for (size_t i = 0; i < 1UL << (bits - 1); i++) {
     size_t actual_index = (offset + i) << 5;
     size_t other_index = (other_offset + i) << 5;
@@ -866,7 +866,7 @@ static inline bool remove_bit_u256(u8 *maximal, u8 *implicant, int bits,
                                    size_t *index, size_t band_size,
                                    size_t dashes) {
   bool any_maximal = false;
-  for (; *index < band_size; *index += 1 << bits) {
+  for (; *index < band_size; *index += 1ULL << bits) {
     size_t actual_index = (band_start[dashes] + *index) / 8;
     any_maximal |= rec_remove_vec(&maximal[actual_index],
                                   &implicant[actual_index], bits - 8, 0, true);
@@ -901,7 +901,7 @@ static inline bool remove_bit_u64(u8 *maximal, u8 *implicant, int bits,
 
     for (int b = 6; b < bits; b++) {
       size_t other_actual_index =
-          (band_start[dashes] + (*index ^ (1 << b))) / 8;
+          (band_start[dashes] + (*index ^ (1ULL << b))) / 8;
       ALGO_OP(64);
       is_maximal &= ~(*(uint64_t *)&implicant[other_actual_index]);
     }
@@ -931,13 +931,13 @@ static inline bool remove_bit_u8(u8 *maximal, u8 *implicant, int bits,
 
     for (int b = 0; b < 3; b++) {
       ALGO_OP(8);
-      is_maximal &= ~((imp & masks[b]) << (1 << b));
-      is_maximal &= ~((imp >> (1 << b)) & masks[b]);
+      is_maximal &= ~((imp & masks[b]) << (1ULL << b));
+      is_maximal &= ~((imp >> (1ULL << b)) & masks[b]);
     }
 
     for (int b = 3; b < bits; b++) {
       size_t other_actual_index =
-          (band_start[dashes] + (*index ^ (1 << b))) / 8;
+          (band_start[dashes] + (*index ^ (1ULL << b))) / 8;
       ALGO_OP(8);
       is_maximal &= ~implicant[other_actual_index];
     }
@@ -957,7 +957,7 @@ static inline bool remove_bit_base(u8 *maximal, u8 *implicant, int bits,
     bool is_maximal = get(implicant, band_start[dashes] + *index);
     for (int b = 0; b < bits; b++) {
       ALGO_OP(1);
-      is_maximal &= !get(implicant, band_start[dashes] + (*index ^ (1 << b)));
+      is_maximal &= !get(implicant, band_start[dashes] + (*index ^ (1ULL << b)));
     }
 
     ALGO_OP(1);
@@ -995,7 +995,7 @@ void print_implicants(u64 body_size, u8 *maximal, u64 dash_pat, u64 n) {
       u64 body = i;
       for (int j = 0; j < n; j++) {
         if (dash_pat >> j & 1) {
-          size_t mask = (1 << j) - 1;
+          size_t mask = (1ULL << j) - 1;
 
           body = (body & mask) | ((body & ~mask) << 1);
         }
