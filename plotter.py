@@ -273,8 +273,8 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[dict], max_n: i
     y_ticks = [10**x for x in range(-7, 4)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
-    ax.tick_params(axis="x", labelsize=14)
-    ax.tick_params(axis="y", labelsize=14)
+    ax.tick_params(axis="x", labelsize=12)
+    ax.tick_params(axis="y", labelsize=12)
 
     for y_tick in y_ticks:
         ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=1)
@@ -304,7 +304,7 @@ def plot_runtime(all_runtimes: dict[str, list[int]], impls: list[dict], max_n: i
         facecolor="none",
         edgecolor="none",
         ncol=get_plot_cols(len(lines)),
-        fontsize=14,
+        fontsize=10,
     )
 
 
@@ -330,8 +330,8 @@ def plot_performance(
     y_ticks = [2**x for x in range(-5, 15, 2)]
     ax.xaxis.set_ticks(inputs)
     ax.yaxis.set_ticks(y_ticks)
-    ax.tick_params(axis="x", labelsize=14)
-    ax.tick_params(axis="y", labelsize=14)
+    ax.tick_params(axis="x", labelsize=12)
+    ax.tick_params(axis="y", labelsize=12)
 
     for y_tick in y_ticks:
         ax.axhline(y=y_tick, color="white", linestyle="-", linewidth=1)
@@ -387,7 +387,7 @@ def plot_performance(
         facecolor="none",
         edgecolor="none",
         ncol=get_plot_cols(len(lines)),
-        fontsize=14,
+        fontsize=10,
     )
 
 
@@ -401,10 +401,11 @@ def plot_roofline(
     ax.xaxis.label.set(text="I(n) [ops / bytes]", size=16)
     ax.yaxis.label.set(
         text="Ryzen 5600 @ 3.5 GHz; DDR4 RAM @ 3600 MT/S\n"
-        + "P(n) [ops / cycle] "
         + "("
         + r"$\beta$"
-        + f" = {beta} bytes/cycle)",
+        + f" = {beta} bytes/cycle)"
+        + "\n"
+        + "P(n) [ops / cycle]",
         rotation="horizontal",
         ha="left",
         size=16,
@@ -425,9 +426,9 @@ def plot_roofline(
     for y in y_ticks:
         ax.axhline(y=y, ls="-", lw=1, c="white")
 
-    ax.tick_params(axis="x", labelsize=14)
-    ax.tick_params(axis="y", labelsize=14)
-    ax.grid(True, linestyle="-", c="white", lw=1, zorder=10)
+    ax.tick_params(axis="x", labelsize=12)
+    ax.tick_params(axis="y", labelsize=12)
+    ax.grid(True, linestyle="-", c="white", lw=0.5, zorder=10)
 
     # ========================= PLOT ========================= #
 
@@ -478,7 +479,7 @@ def plot_roofline(
         facecolor="none",
         edgecolor="none",
         ncol=get_plot_cols(len(impls)),
-        fontsize=14,
+        fontsize=10,
     )
 
     # ========================= BOUNDS ========================= #
