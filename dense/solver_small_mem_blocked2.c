@@ -32,18 +32,18 @@ const u64 b_msk[] = {
 static inline uint64_t min(uint64_t a, uint64_t b) { return (a < b) ? a : b; }
 
 // From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline bool get(uint8_t *arr, size_t i) {
+static inline bool get(const uint8_t *const arr, const size_t i) {
   SUPPORT_OP(4);
-  size_t id = i / 8;
-  size_t offset = i % 8;
+  const size_t id = i / 8;
+  const size_t offset = i % 8;
   return 1 & (arr[id] >> offset);
 }
 
 // From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline void set(uint8_t *arr, size_t i, bool val) {
+static inline void set(uint8_t *const arr, const size_t i, const bool val) {
   SUPPORT_OP(7);
-  size_t id = i / 8;
-  size_t offset = i % 8;
+  const size_t id = i / 8;
+  const size_t offset = i % 8;
   arr[id] &= ~(1 << offset);
   arr[id] |= val << offset;
 }
@@ -796,29 +796,31 @@ const int cutoff = 10;
 
 // Operates on single blocks, bits is just the upper part 0 => full block.
 // maximal and implicant on on the current block.
-static inline bool rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
-                                  size_t offset, bool top) {
+static inline bool rec_remove_vec(__m256i *const maximal, const __m256i *const implicant, const int bits,
+                                  const size_t offset, const bool top) {
   __m256i any_maximal = _mm256_setzero_si256();
 
   if (bits <= cutoff) {
-    for (size_t i = 0; i < (1UL << bits); i++) {
-      size_t actual_index = (offset + i) << 5;
+    for (size_t i = 0; i < (1ULL << bits); i++) {
+      const size_t actual_index = offset + i;
 
-      __m256i imp = _mm256_loadu_si256((__m256i *)&implicant[actual_index]);
+      __m256i imp = _mm256_loadu_si256(&implicant[actual_index]);
       __m256i is_maximal = remove_bit_u256_local(imp);
 
       for (int b = 0; b < bits; b++) {
-        size_t other_actual_index = ((offset + i) ^ (1ULL << b)) << 5;
+        const size_t other_actual_index = (offset + i) ^ (1ULL << b);
         __m256i other_impl =
-            _mm256_loadu_si256((__m256i *)&implicant[other_actual_index]);
+            _mm256_loadu_si256(&implicant[other_actual_index]);
 
         ALGO_OP(256);
         is_maximal = _mm256_andnot_si256(other_impl, is_maximal);
       }
 
-      if (top)
-      any_maximal = _mm256_or_si256(any_maximal, is_maximal);
-      _mm256_storeu_si256((__m256i *)&maximal[actual_index], is_maximal);
+      if (top) {
+        any_maximal = _mm256_or_si256(any_maximal, is_maximal);
+      }
+
+      _mm256_storeu_si256(&maximal[actual_index], is_maximal);
     }
     return !_mm256_testz_si256(any_maximal, any_maximal);
   }
@@ -828,55 +830,61 @@ static inline bool rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
                  false);
 
   size_t other_offset = offset ^ (1ULL << (bits - 1));
-  for (size_t i = 0; i < 1UL << (bits - 1); i++) {
-    size_t actual_index = (offset + i) << 5;
-    size_t other_index = (other_offset + i) << 5;
+  for (size_t i = 0; i < 1ULL << (bits - 1); i++) {
+    __m256i *const is_maximal_ptr = &maximal[offset + i];
 
-    __m256i other_impl = _mm256_loadu_si256((__m256i *)&implicant[other_index]);
-    __m256i is_maximal = _mm256_loadu_si256((__m256i *)&maximal[actual_index]);
+    __m256i is_maximal = _mm256_loadu_si256(is_maximal_ptr);
+
+    const __m256i other_is_implicant = _mm256_loadu_si256(&implicant[other_offset + i]);
 
     ALGO_OP(256);
-    is_maximal = _mm256_andnot_si256(other_impl, is_maximal);
-    if (top)
-    any_maximal = _mm256_or_si256(any_maximal, is_maximal);
-    _mm256_storeu_si256((__m256i *)&maximal[actual_index], is_maximal);
+    is_maximal = _mm256_andnot_si256(other_is_implicant, is_maximal);
+
+    if (top) {
+      any_maximal = _mm256_or_si256(any_maximal, is_maximal);
+    }
+
+    _mm256_storeu_si256(is_maximal_ptr, is_maximal);
   }
 
   // Also resolve in other direction.
 
-  for (size_t i = 0; i < 1UL << (bits - 1); i++) {
-    size_t actual_index = (other_offset + i) << 5;
-    size_t other_index = (offset + i) << 5;
+  for (size_t i = 0; i < 1ULL << (bits - 1); i++) {
+    __m256i *const is_maximal_ptr = &maximal[other_offset + i];
 
-    __m256i other_impl = _mm256_loadu_si256((__m256i *)&implicant[other_index]);
-    __m256i is_maximal = _mm256_loadu_si256((__m256i *)&maximal[actual_index]);
+    __m256i is_maximal = _mm256_loadu_si256(is_maximal_ptr);
+
+    const __m256i other_is_implicant = _mm256_loadu_si256(&implicant[offset + i]);
 
     ALGO_OP(256);
-    is_maximal = _mm256_andnot_si256(other_impl, is_maximal);
-    if (top)
+    is_maximal = _mm256_andnot_si256(other_is_implicant, is_maximal);
+
+    if (top) {
       any_maximal = _mm256_or_si256(any_maximal, is_maximal);
-    _mm256_storeu_si256((__m256i *)&maximal[actual_index], is_maximal);
+    }
+
+    _mm256_storeu_si256(is_maximal_ptr, is_maximal);
   }
 
   return !_mm256_testz_si256(any_maximal, any_maximal);
 }
 
-// Assumes that bits >= 8.
-static inline bool remove_bit_u256(u8 *maximal, u8 *implicant, int bits,
-                                   size_t *index, size_t band_size,
-                                   size_t dashes) {
+// precondition: bits >= 8
+static inline bool remove_bit_u256(u8 *const maximal, const u8 *const implicant, const int bits,
+                                   size_t *const index, const size_t band_size,
+                                   const size_t dashes) {
   bool any_maximal = false;
   for (; *index < band_size; *index += 1ULL << bits) {
-    size_t actual_index = (band_start[dashes] + *index) / 8;
-    any_maximal |= rec_remove_vec(&maximal[actual_index],
-                                  &implicant[actual_index], bits - 8, 0, true);
+    const size_t actual_index = (band_start[dashes] + *index) / 8;
+    any_maximal |= rec_remove_vec((__m256i *)&maximal[actual_index],
+                                  (__m256i *)&implicant[actual_index], bits - 8, 0, true);
   }
   return any_maximal;
 }
 
-static inline bool remove_bit_u64(u8 *maximal, u8 *implicant, int bits,
-                                  size_t *index, size_t band_size,
-                                  size_t dashes) {
+static inline bool remove_bit_u64(u8 *const maximal, const u8 *const implicant, const int bits,
+                                  size_t *const index, const size_t band_size,
+                                  const size_t dashes) {
   u64 any_maximal = 0;
   for (; *index < band_size - 63; *index += 64) {
     size_t actual_index = (band_start[dashes] + *index) / 8;
@@ -913,9 +921,9 @@ static inline bool remove_bit_u64(u8 *maximal, u8 *implicant, int bits,
   return any_maximal > 0;
 }
 
-static inline bool remove_bit_u8(u8 *maximal, u8 *implicant, int bits,
-                                 size_t *index, size_t band_size,
-                                 size_t dashes) {
+static inline bool remove_bit_u8(u8 *const maximal, const u8 *const implicant, const int bits,
+                                 size_t *const index, const size_t band_size,
+                                 const size_t dashes) {
   u8 any_maximal = 0;
   for (; *index < band_size - 7; *index += 8) {
     size_t actual_index = (band_start[dashes] + *index) / 8;
@@ -949,9 +957,9 @@ static inline bool remove_bit_u8(u8 *maximal, u8 *implicant, int bits,
   return any_maximal > 0;
 }
 
-static inline bool remove_bit_base(u8 *maximal, u8 *implicant, int bits,
-                                   size_t *index, size_t band_size,
-                                   size_t dashes) {
+static inline bool remove_bit_base(u8 *const maximal, const u8 *const implicant, const int bits,
+                                   size_t *const index, const size_t band_size,
+                                   const size_t dashes) {
   bool any_maximal = false;
   for (; *index < band_size; *index += 1) {
     bool is_maximal = get(implicant, band_start[dashes] + *index);
@@ -967,7 +975,7 @@ static inline bool remove_bit_base(u8 *maximal, u8 *implicant, int bits,
   return any_maximal;
 }
 
-void print_dash_pat(u64 n, u64 dash_pat) {
+static void print_dash_pat(u64 n, u64 dash_pat) {
   for (int i = n - 1; i >= 0; i--) {
     if (dash_pat >> i & 1)
       printf("-");
@@ -977,7 +985,7 @@ void print_dash_pat(u64 n, u64 dash_pat) {
   printf("\n");
 }
 
-void print_implicant(u64 n, u64 dashes, u64 body) {
+static void print_implicant(u64 n, u64 dashes, u64 body) {
   for (int i = n - 1; i >= 0; i--) {
     if (dashes >> i & 1)
       printf("-");
@@ -989,7 +997,7 @@ void print_implicant(u64 n, u64 dashes, u64 body) {
   printf("\n");
 }
 
-void print_implicants(u64 body_size, u8 *maximal, u64 dash_pat, u64 n) {
+static void print_implicants(u64 body_size, u8 *maximal, u64 dash_pat, u64 n) {
   for (int i = 0; i < body_size; i++) {
     if (get(maximal, i)) {
       u64 body = i;
@@ -1007,7 +1015,7 @@ void print_implicants(u64 body_size, u8 *maximal, u64 dash_pat, u64 n) {
   }
 }
 
-void print_array(u8 *arr, size_t size) {
+static void print_array(u8 *arr, size_t size) {
   for (size_t i = 0; i < size; i++) {
     if (!get(arr, i))
       continue;
@@ -1024,8 +1032,8 @@ void print_array(u8 *arr, size_t size) {
   printf("\n");
 }
 
-void flush(const size_t body_size, const u64 dash_pattern,
-           const uint8_t *maximal, FILE *f_data, FILE *f_header) {
+static void flush(const size_t body_size, const u64 dash_pattern,
+           const uint8_t *const maximal, FILE *const f_data, FILE *const f_header) {
   u64 buffer[2] = {dash_pattern, body_size};
   size_t written = fwrite(buffer, sizeof(u64), 2, f_header);
   if (written < 2) {
@@ -1048,10 +1056,10 @@ void flush(const size_t body_size, const u64 dash_pattern,
   }
 }
 
-void solve_rec(const size_t n, uint8_t *implicant, uint8_t *maximal,
-               const u64 prev_dash_pat, const int idx, size_t body_size,
-               const u64 dashes, const bool verbose, FILE *f_data,
-               FILE *f_header) {
+void solve_rec(const size_t n, uint8_t *const implicant, uint8_t *const maximal,
+               const u64 prev_dash_pat, const int idx, const size_t body_size,
+               const u64 dashes, const bool verbose, FILE *const f_data,
+               FILE *const f_header) {
   // remove non maximal
   int bits = (n - dashes);
   size_t index = 0;
