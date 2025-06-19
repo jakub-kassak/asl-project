@@ -9,6 +9,7 @@
 #include "types.h"
 #include "utils_bit_access.h"
 #include "utils_arith.h"
+#include "utils_bit_ops.h"
 
 /**
  * Based on `solver_bands_blocked.c`
@@ -47,24 +48,6 @@ size_t block_count(int total, int dashes) {
   return binom[total][dashes];
 }
 
-static inline vec mask256(u64 i) {
-  const u64 A[3][4] __attribute__((aligned(32))) = {
-      {UINT64_MAX, 0, 0, 0},
-      {UINT64_MAX, UINT64_MAX, 0, 0},
-      {UINT64_MAX, UINT64_MAX, UINT64_MAX, UINT64_MAX},
-  };
-  if (i == 128) {
-    return _mm256_loadu_si256((const __m256i *)&A[1][0]);
-  } else if (i == 256) {
-    return _mm256_loadu_si256((const __m256i *)&A[2][0]);
-  }
-  u64 bit = (64 - i) % 64;
-
-  vec a = _mm256_loadu_si256((const __m256i *)&A[0][0]);
-  SUPPORT_OP(256);
-  vec c = _mm256_srli_epi64(a, bit);
-  return c;
-}
 
 struct SWARConsts {
   __m256i EVEN_MASK;

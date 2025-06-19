@@ -8,6 +8,7 @@
 #include <immintrin.h>
 #include "types.h"
 #include "utils_arith.h"
+#include "utils_bit_ops.h"
 
 typedef result_t term_set_t;
 
@@ -276,25 +277,6 @@ static inline void reduce_bit1(u64 dash_n, u64 bi, uint64_t body_sz, u64 block,
   }
 }
 
-static inline vec mask256(u64 i) {
-  const u64 A[2][4] = {
-      {UINT64_MAX, 0, 0, 0},
-      {UINT64_MAX, UINT64_MAX, 0, 0},
-  };
-  if (i == 128) {
-    return _mm256_loadu_si256((const __m256i *)&A[1][0]);
-  } else if (i == 256) {
-    return _mm256_set1_epi64x(UINT64_MAX);
-  }
-  if (i == 256) {
-    printf("mask256: 256\n");
-  }
-  u64 bit = (64 - i) % 64;
-
-  vec a = _mm256_loadu_si256((const __m256i *)&A[0][0]);
-  vec c = _mm256_srli_epi64(a, bit);
-  return c;
-}
 
 void print_m256i(__m256i var) {
   u8 *arr = (u8 *)&var;
