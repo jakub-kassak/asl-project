@@ -807,7 +807,7 @@ static inline __m256i remove_bit_u256_local(__m256i imp) {
   };
 
   for (int b = 0; b < 3; b++) {
-    ALGO_OP(2 * 512);
+    ALGO_OP(512);
     int shift = 1 << b;
     is_maximal = _mm256_andnot_si256(
         _mm256_slli_epi64(_mm256_and_si256(imp, masks[b]), shift), is_maximal);
@@ -925,7 +925,7 @@ static inline void remove_bit_u64(u8 *maximal, u8 *implicant, int bits,
     };
 
     for (int b = 0; b < 6; b++) {
-      ALGO_OP(2 * 128);
+      ALGO_OP(128);
       SUPPORT_OP(64 * 10);
       is_maximal &= ~((imp & masks[b]) << (1ULL << b));
       is_maximal &= ~((imp >> (1ULL << b)) & masks[b]);
@@ -959,7 +959,7 @@ static inline void remove_bit_u8(u8 *maximal, u8 *implicant, int bits,
     };
 
     for (int b = 0; b < 3; b++) {
-      ALGO_OP(2* 16);
+      ALGO_OP(16);
       SUPPORT_OP(8 * 10);
       is_maximal &= ~((imp & masks[b]) << (1 << b));
       is_maximal &= ~((imp >> (1 << b)) & masks[b]);
