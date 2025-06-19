@@ -965,7 +965,7 @@ static inline __m256i remove_bit_u256_local(__m256i imp) {
   };
 
   for (int b = 0; b < 3; b++) {
-    ALGO_OP(512);
+    ALGO_OP(256);
     int shift = 1 << b;
     is_maximal = _mm256_andnot_si256(
         _mm256_slli_epi64(_mm256_and_si256(imp, masks[b]), shift), is_maximal);
@@ -975,13 +975,13 @@ static inline __m256i remove_bit_u256_local(__m256i imp) {
 
   // In 128 word flips.
   for (int b = 3; b < 7; b++) {
-    ALGO_OP(512);
+    ALGO_OP(256);
     is_maximal = _mm256_andnot_si256(
         _mm256_shuffle_epi8(imp, shuffle_masks[b - 3]), is_maximal);
   }
 
   // Shuffle 128 bit word.
-  ALGO_OP(512);
+  ALGO_OP(256);
   is_maximal = _mm256_andnot_si256(_mm256_permute2x128_si256(imp, imp, 0x01),
                                    is_maximal);
   return is_maximal;
@@ -1003,7 +1003,7 @@ static inline void rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
       __m256i is_maximal = remove_bit_u256_local(imp);
 
       for (int b = 0; b < bits; b++) {
-        ALGO_OP(512);
+        ALGO_OP(256);
         size_t other_actual_index = ((offset + i) ^ (1 << b)) << 5;
         __m256i other_impl =
             _mm256_loadu_si256((__m256i *)&implicant[other_actual_index]);
@@ -1021,7 +1021,7 @@ static inline void rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
 
   size_t other_offset = offset ^ (1 << (bits - 1));
   for (size_t i = 0; i < 1UL << (bits - 1); i++) {
-    ALGO_OP(512);
+    ALGO_OP(256);
     size_t actual_index = (offset + i) << 5;
     size_t other_index = (other_offset + i) << 5;
 
@@ -1034,7 +1034,7 @@ static inline void rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
 
   // Also resolve in other direction.
   for (size_t i = 0; i < 1UL << (bits - 1); i++) {
-    ALGO_OP(512);
+    ALGO_OP(256);
     size_t actual_index = (other_offset + i) << 5;
     size_t other_index = (offset + i) << 5;
 
@@ -1074,7 +1074,7 @@ static inline void remove_bit_u256(u8 *maximal, u8 *implicant, int bits,
 
     for (int b = 0; b < 3; b++) {
       int shift = 1 << b;
-      ALGO_OP(512);
+      ALGO_OP(256);
       is_maximal = _mm256_andnot_si256(
           _mm256_slli_epi64(_mm256_and_si256(imp, masks[b]), shift),
           is_maximal);
@@ -1085,18 +1085,18 @@ static inline void remove_bit_u256(u8 *maximal, u8 *implicant, int bits,
 
     // In 128 word flips.
     for (int b = 3; b < 7; b++) {
-      ALGO_OP(512);
+      ALGO_OP(256);
       is_maximal = _mm256_andnot_si256(
           _mm256_shuffle_epi8(imp, shuffle_masks[b - 3]), is_maximal);
     }
 
     // Shuffle 128 bit word.
-    ALGO_OP(512);
+    ALGO_OP(256);
     is_maximal = _mm256_andnot_si256(_mm256_permute2x128_si256(imp, imp, 0x01),
                                      is_maximal);
 
     for (int b = 8; b < bits; b++) {
-      ALGO_OP(512);
+      ALGO_OP(256);
       size_t other_actual_index =
           (band_start[dashes] + (*index ^ (1 << b))) / 8;
       __m256i other_impl =
@@ -1128,13 +1128,13 @@ static inline void remove_bit_u64(u8 *maximal, u8 *implicant, int bits,
     };
 
     for (int b = 0; b < 6; b++) {
-      ALGO_OP(128);
+      ALGO_OP(64);
       is_maximal &= ~((imp & masks[b]) << (1ULL << b));
       is_maximal &= ~((imp >> (1ULL << b)) & masks[b]);
     }
 
     for (int b = 6; b < bits; b++) {
-      ALGO_OP(128);
+      ALGO_OP(64);
       size_t other_actual_index =
           (band_start[dashes] + (*index ^ (1 << b))) / 8;
       is_maximal &= ~(*(uint64_t *)&implicant[other_actual_index]);
@@ -1160,13 +1160,13 @@ static inline void remove_bit_u8(u8 *maximal, u8 *implicant, int bits,
     };
 
     for (int b = 0; b < 3; b++) {
-      ALGO_OP(16);
+      ALGO_OP(8);
       is_maximal &= ~((imp & masks[b]) << (1 << b));
       is_maximal &= ~((imp >> (1 << b)) & masks[b]);
     }
 
     for (int b = 3; b < bits; b++) {
-      ALGO_OP(16);
+      ALGO_OP(8);
       size_t other_actual_index =
           (band_start[dashes] + (*index ^ (1 << b))) / 8;
       is_maximal &= ~implicant[other_actual_index];
@@ -1182,7 +1182,7 @@ static inline void remove_bit_base(u8 *maximal, u8 *implicant, int bits,
   for (; *index < band_size; *index += 1) {
     bool is_maximal = get(implicant, band_start[dashes] + *index);
     for (int b = 0; b < bits; b++) {
-      ALGO_OP(2);
+      ALGO_OP(1);
       is_maximal &= !get(implicant, band_start[dashes] + (*index ^ (1 << b)));
     }
 
