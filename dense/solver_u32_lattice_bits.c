@@ -31,12 +31,11 @@ static inline uint64_t get(uint64_t *arr, size_t i) {
   return 1 & (arr[id] >> offset);
 }
 
-result_t solve(const size_t n, const bool *f, uint64_t *not_implicant,
-               uint64_t *not_maximal) {
+result_t solve(const size_t n, const bool f[], uint64_t not_implicant[]) {
   uint64_t pow3[n + 1];
   pow3[0] = 1;
   for (size_t i = 0; i < n; i++) {
-    pow3[i+1] = 3 * pow3[i];
+    pow3[i + 1] = 3 * pow3[i];
   }
 
   for (size_t v = 0; v < (1 << n); v++) {
@@ -56,25 +55,29 @@ result_t solve(const size_t n, const bool *f, uint64_t *not_implicant,
       }
     }
   }
-  for (size_t i = 0; i < n; i++) {
-    for (size_t up = 0; up < pow3[n - 1 - i]; up++) {
-      const size_t up3 = up * pow3[i + 1];
-      for (size_t down = 0; down < pow3[i]; down++) {
-        ALGO_OP(1);
-        if (!get(not_implicant, up3 + 2 * pow3[i] + down)) {
-          set(not_maximal, up3 + 0 * pow3[i] + down, 1);
-          set(not_maximal, up3 + 1 * pow3[i] + down, 1);
+
+  for (size_t size = 1; size < pow3[n]; size *= 3) {
+    for (size_t block = 0; block < pow3[n - 1] / size; block++) {
+      for (size_t offset = 0; offset < size; offset++) {
+        size_t id1 = 3 * size * block + offset;
+        size_t id2 = 3 * size * block + size + offset;
+        size_t id3 = 3 * size * block + 2 * size + offset;
+
+        if (!get(not_implicant, id3)) {
+          set(not_implicant, id1, 1);
+          set(not_implicant, id2, 1);
         }
       }
     }
   }
+
   term_set_t primes;
   primes.count = 0;
   size_t primes_allocated = 16;
   primes.implicants =
       (implicant_t *)malloc(sizeof(implicant_t) * primes_allocated);
   for (size_t i = 0; i < pow3[n]; i++) {
-    if (!get(not_implicant, i) && !get(not_maximal, i)) {
+    if (!get(not_implicant, i)) {
       uint64_t vars = 0;
       uint64_t dashes = 0;
       size_t r = i;
