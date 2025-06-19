@@ -32,7 +32,7 @@ const u64 b_msk[] = {
 static inline uint64_t min(uint64_t a, uint64_t b) { return (a < b) ? a : b; }
 
 // From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline bool get(uint8_t *arr, size_t i) {
+static inline bool get(const uint8_t *const arr, const size_t i) {
   SUPPORT_OP(4);
   size_t id = i / 8;
   size_t offset = i % 8;
@@ -40,7 +40,7 @@ static inline bool get(uint8_t *arr, size_t i) {
 }
 
 // From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline void set(uint8_t *arr, size_t i, bool val) {
+static inline void set(uint8_t *const arr, const size_t i, const bool val) {
   SUPPORT_OP(7);
   size_t id = i / 8;
   size_t offset = i % 8;
@@ -687,7 +687,7 @@ static inline bool merge_bit_low7(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 static inline bool merge_bit_high(u64 dash_n, u64 bi, u64 body_sz, u64 block,
                                   u8 *imp, size_t bit_pow) {
   __m256i any_imp = _mm256_setzero_si256();
-  size_t inner_size = 1 << bit_pow;
+  size_t inner_size = 1ULL << bit_pow;
   size_t outer_size = inner_size << 1;
   // Loop through the bits before i
   for (int j = 0; j < body_sz >> bit_pow; j++) {
@@ -801,14 +801,14 @@ static inline bool rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
   __m256i any_maximal = _mm256_setzero_si256();
 
   if (bits <= cutoff) {
-    for (size_t i = 0; i < (1UL << bits); i++) {
+    for (size_t i = 0; i < (1ULL << bits); i++) {
       size_t actual_index = (offset + i) << 5;
 
       __m256i imp = _mm256_loadu_si256((__m256i *)&implicant[actual_index]);
       __m256i is_maximal = remove_bit_u256_local(imp);
 
       for (int b = 0; b < bits; b++) {
-        size_t other_actual_index = ((offset + i) ^ (1 << b)) << 5;
+        size_t other_actual_index = ((offset + i) ^ (1ULL << b)) << 5;
         __m256i other_impl =
             _mm256_loadu_si256((__m256i *)&implicant[other_actual_index]);
 
@@ -824,11 +824,11 @@ static inline bool rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
   }
 
   rec_remove_vec(maximal, implicant, bits - 1, offset, false);
-  rec_remove_vec(maximal, implicant, bits - 1, offset ^ (1 << (bits - 1)),
+  rec_remove_vec(maximal, implicant, bits - 1, offset ^ (1ULL << (bits - 1)),
                  false);
 
-  size_t other_offset = offset ^ (1 << (bits - 1));
-  for (size_t i = 0; i < 1UL << (bits - 1); i++) {
+  size_t other_offset = offset ^ (1ULL << (bits - 1));
+  for (size_t i = 0; i < 1ULL << (bits - 1); i++) {
     size_t actual_index = (offset + i) << 5;
     size_t other_index = (other_offset + i) << 5;
 
@@ -844,7 +844,7 @@ static inline bool rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
 
   // Also resolve in other direction.
 
-  for (size_t i = 0; i < 1UL << (bits - 1); i++) {
+  for (size_t i = 0; i < 1ULL << (bits - 1); i++) {
     size_t actual_index = (other_offset + i) << 5;
     size_t other_index = (offset + i) << 5;
 
@@ -866,7 +866,7 @@ static inline bool remove_bit_u256(u8 *implicant, int bits, size_t *index,
                                    size_t band_size, size_t dashes) {
   bool any_maximal = false;
   u8 *maximal = implicant + (band_size + 7) / 8;
-  for (; *index < band_size; *index += 1 << bits) {
+  for (; *index < band_size; *index += 1ULL << bits) {
     size_t actual_index = (band_start[dashes] + *index) / 8;
     any_maximal |= rec_remove_vec(&maximal[actual_index],
                                   &implicant[actual_index], bits - 8, 0, true);
@@ -901,7 +901,7 @@ static inline bool remove_bit_u64(u8 *implicant, int bits, size_t *index,
 
     for (int b = 6; b < bits; b++) {
       size_t other_actual_index =
-          (band_start[dashes] + (*index ^ (1 << b))) / 8;
+          (band_start[dashes] + (*index ^ (1ULL << b))) / 8;
       ALGO_OP(64);
       is_maximal &= ~(*(uint64_t *)&implicant[other_actual_index]);
     }
@@ -931,13 +931,13 @@ static inline bool remove_bit_u8(u8 *implicant, int bits, size_t *index,
 
     for (int b = 0; b < 3; b++) {
       ALGO_OP(8);
-      is_maximal &= ~((imp & masks[b]) << (1 << b));
-      is_maximal &= ~((imp >> (1 << b)) & masks[b]);
+      is_maximal &= ~((imp & masks[b]) << (1ULL << b));
+      is_maximal &= ~((imp >> (1ULL << b)) & masks[b]);
     }
 
     for (int b = 3; b < bits; b++) {
       size_t other_actual_index =
-          (band_start[dashes] + (*index ^ (1 << b))) / 8;
+          (band_start[dashes] + (*index ^ (1ULL << b))) / 8;
       ALGO_OP(8);
       is_maximal &= ~implicant[other_actual_index];
     }
@@ -957,7 +957,7 @@ static inline bool remove_bit_base(u8 *implicant, int bits, size_t *index,
     bool is_maximal = get(implicant, band_start[dashes] + *index);
     for (int b = 0; b < bits; b++) {
       ALGO_OP(1);
-      is_maximal &= !get(implicant, band_start[dashes] + (*index ^ (1 << b)));
+      is_maximal &= !get(implicant, band_start[dashes] + (*index ^ (1ULL << b)));
     }
 
     ALGO_OP(1);
@@ -995,7 +995,7 @@ void print_implicants(u64 body_size, u8 *maximal, u64 dash_pat, u64 n) {
       u64 body = i;
       for (int j = 0; j < n; j++) {
         if (dash_pat >> j & 1) {
-          size_t mask = (1 << j) - 1;
+          size_t mask = (1ULL << j) - 1;
 
           body = (body & mask) | ((body & ~mask) << 1);
         }
@@ -1024,14 +1024,15 @@ void print_array(u8 *arr, size_t size) {
   printf("\n");
 }
 
-void flush(const size_t body_size, const u64 dash_pattern,
-           const uint8_t *maximal, FILE *f_data, FILE *f_header) {
+static void flush(const size_t body_size, const u64 dash_pattern,
+           const uint8_t *const maximal, FILE *const f_data, FILE *const f_header) {
   u64 buffer[2] = {dash_pattern, body_size};
   size_t written = fwrite(buffer, sizeof(u64), 2, f_header);
   if (written < 2) {
     perror("flush_bits: fwrite header failed");
     exit(2);
   }
+  fflush(f_header);
 
   size_t byte_count = (body_size + 7) / 8;
   size_t total_written = 0;
@@ -1042,6 +1043,7 @@ void flush(const size_t body_size, const u64 dash_pattern,
       perror("flush_bits: fwrite data failed");
       exit(2);
     }
+    fflush(f_data);
     total_written += written;
   }
 }
