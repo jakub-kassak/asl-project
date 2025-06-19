@@ -8,6 +8,7 @@
 #include "../utils/utils.h"
 #include "types.h"
 #include "utils_bit_access.h"
+#include "utils_arith.h"
 
 /**
  * Based on `solver_bands_in_bits.c`
@@ -29,7 +30,6 @@ const u64 b_msk[] = {
     0b0000000000000000111111111111111100000000000000001111111111111111ULL,
 };
 
-static inline uint64_t min(uint64_t a, uint64_t b) { return (a < b) ? a : b; }
 
 // To create at runtime
 typedef union {

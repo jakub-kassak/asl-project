@@ -7,6 +7,7 @@
 #include "../utils/utils.h"
 #include <immintrin.h>
 #include "types.h"
+#include "utils_arith.h"
 
 typedef result_t term_set_t;
 
@@ -15,7 +16,6 @@ typedef result_t term_set_t;
 #define pext(a, mask)                                                          \
   = ((uint64_t)_pext_u64((unsigned long long)(a), (unsigned long long)(mask)))
 
-static inline uint64_t min(uint64_t a, uint64_t b) { return (a < b) ? a : b; }
 /**
  * Based on `solver_u64_bands.c`
  *
