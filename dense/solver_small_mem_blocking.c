@@ -29,8 +29,6 @@ const u64 b_msk[] = {
 };
 
 
-
-
 static inline void print_m256i(__m256i vec) {
   uint8_t bytes[32];
   _mm256_storeu_si256((__m256i *)bytes, vec);

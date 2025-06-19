@@ -8,6 +8,7 @@
 #include "types.h"
 #include "utils_bit_access.h"
 #include "utils_arith.h"
+#include "utils_bit_ops.h"
 
 
 #define get8(arr, i) (((uint64_t *)((size_t)(arr) + ((i) / 8))))
@@ -30,17 +31,7 @@ const u64 b_msk[] = {
  */
 
 
-
 uint64_t inv_block_idx(int n, int k, size_t index);
-
-/// Returns number of bits set to 1 in `dashes`. Assumes only the first `n`
-/// bits of `dashes` are set.
-size_t count(const size_t n, size_t dashes) {
-  size_t c = 0;
-  for (size_t i = 0; i < n; i++)
-    c += (dashes >> i & 1);
-  return c;
-}
 
 /// Returns the index of the implicant represented by `vars` and `dashes`.
 /// Assumes the implicant is over `n` variables.

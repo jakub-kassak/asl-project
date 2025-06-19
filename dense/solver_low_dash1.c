@@ -11,6 +11,7 @@
 #include "types.h"
 #include "utils_bit_access.h"
 #include "utils_arith.h"
+#include "utils_bit_ops.h"
 
 
 #define get8(arr, i) (((uint64_t *)((size_t)(arr) + ((i) / 8))))
@@ -33,15 +34,8 @@ const u64 b_msk[] = {
  */
 
 
-
 uint64_t inv_block_idx(int n, int k, size_t index);
 
-size_t count(const size_t n, size_t dashes) {
-  size_t c = 0;
-  for (size_t i = 0; i < n; i++)
-    c += (dashes >> i & 1);
-  return c;
-}
 
 size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   if (dashes == 0) {

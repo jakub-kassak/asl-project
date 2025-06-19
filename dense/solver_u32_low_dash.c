@@ -83,12 +83,6 @@ static inline u64 get(uint64_t *arr, size_t i) {
   return 1 & (arr[id] >> offset);
 }
 
-size_t count(const size_t n, size_t dashes) {
-  size_t c = 0;
-  for (size_t i = 0; i < n; i++)
-    c += (dashes >> i & 1);
-  return c;
-}
 
 size_t idx(const size_t n, const u64 vars, const uint64_t dashes) {
   if (dashes == 0) {

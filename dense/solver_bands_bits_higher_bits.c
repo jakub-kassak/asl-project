@@ -6,6 +6,7 @@
 #include "../utils/utils.h"
 #include <immintrin.h>
 #include "utils_bit_access.h"
+#include "utils_bit_ops.h"
 
 /**
  * Based on `solver_u64_bands_bits.c`
@@ -21,14 +22,6 @@ typedef union {
 
 const m256i_union_t ones = {.arr = {-1ULL, -1ULL, -1ULL, -1ULL}};
 
-
-
-size_t count(const size_t n, size_t dashes) {
-  size_t c = 0;
-  for (size_t i = 0; i < n; i++)
-    c += (dashes >> i & 1);
-  return c;
-}
 
 // Returns index of minterm (vars)
 size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {

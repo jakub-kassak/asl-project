@@ -2,6 +2,7 @@
 #include "../header/solver_u64.h"
 #include "../memory.h"
 #include "../utils/utils.h"
+#include "utils_bit_ops.h"
 
 typedef result_t term_set_t;
 
@@ -42,11 +43,6 @@ static void init(size_t n) {
   band_start[n + 1] = band_start[n] + 1;
 }
 
-size_t count(const size_t n, size_t dashes) {
-  size_t c = 0;
-  for (size_t i = 0; i < n; i++) c += (dashes >> i & 1);
-  return c;
-}
 
 size_t idx(const size_t n, const uint64_t vars, const uint64_t dashes) {
   if (dashes == 0) {

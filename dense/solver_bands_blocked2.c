@@ -41,7 +41,6 @@ typedef union {
 const m256i_union_t ones = {.arr = {-1ULL, -1ULL, -1ULL, -1ULL}};
 
 
-
 size_t block_count(int total, int dashes) {
   if (dashes > total)
     return 0;
