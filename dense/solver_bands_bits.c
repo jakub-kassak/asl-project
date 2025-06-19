@@ -6,6 +6,7 @@
 #include "../utils/utils.h"
 #include <immintrin.h>
 #include "types.h"
+#include "utils_bit_access.h"
 
 
 #define get8(arr, i) (((uint64_t *)((size_t)(arr) + ((i) / 8))))
@@ -28,22 +29,7 @@ static inline uint64_t min(uint64_t a, uint64_t b) { return (a < b) ? a : b; }
  * Optimization: Replace operations on bools with operations on bits.
  */
 
-// From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline void set(uint8_t *arr, size_t i, bool val) {
-  SUPPORT_OP(4);
-  size_t id = i / 8;
-  size_t offset = i % 8;
-  arr[id] &= ~(1 << offset);
-  arr[id] |= val << offset;
-}
 
-// From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline bool get(const uint8_t *arr, size_t i) {
-  SUPPORT_OP(7);
-  size_t id = i / 8;
-  size_t offset = i % 8;
-  return 1 & (arr[id] >> offset);
-}
 
 uint64_t inv_block_idx(int n, int k, size_t index);
 
@@ -240,8 +226,8 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
           MEMORY_ACCESS(dashed);
           ALGO_OP(1);
 
-          set(not_implicant, dashed,
-              get(not_implicant, one) || get(not_implicant, zero));
+          set_bit(not_implicant, dashed,
+              get_bit(not_implicant, one) || get_bit(not_implicant, zero));
         }
       }
     }
@@ -291,9 +277,9 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
             MEMORY_ACCESS(zero);
             MEMORY_ACCESS(dashed);
             ALGO_OP(2);
-            if (!get(not_implicant, dashed)) {
-              set(not_maximal, zero, true);
-              set(not_maximal, one, true);
+            if (!get_bit(not_implicant, dashed)) {
+              set_bit(not_maximal, zero, true);
+              set_bit(not_maximal, one, true);
             }
           }
         }

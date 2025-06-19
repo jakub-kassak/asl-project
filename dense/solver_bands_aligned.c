@@ -8,6 +8,7 @@
 #include "../tsc_x86.h"
 #include "../utils/utils.h"
 #include "types.h"
+#include "utils_bit_access.h"
 
 /**
  * Based on `bands_blocked.c`
@@ -39,22 +40,7 @@ typedef union {
 
 const m256i_union_t ones = {.arr = {-1ULL, -1ULL, -1ULL, -1ULL}};
 
-// From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline bool get(uint8_t *arr, size_t i) {
-  SUPPORT_OP(4);
-  size_t id = i / 8;
-  size_t offset = i % 8;
-  return 1 & (arr[id] >> offset);
-}
 
-// From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline void set(uint8_t *arr, size_t i, bool val) {
-  SUPPORT_OP(7);
-  size_t id = i / 8;
-  size_t offset = i % 8;
-  arr[id] &= ~(1 << offset);
-  arr[id] |= val << offset;
-}
 
 size_t count(const size_t n, size_t dashes) {
   size_t c = 0;
@@ -522,7 +508,7 @@ static inline void merge_bit_base(u64 dash_n, u64 bi, u64 body_sz, u64 block,
         band_start[dash_n] + bi * body_sz * 2 + split_internal + bit; // 01[1]0-
 
     ALGO_OP(1);
-    set(imp, dashed, get(imp, one) && get(imp, zero));
+    set_bit(imp, dashed, get_bit(imp, one) && get_bit(imp, zero));
   }
 }
 
@@ -721,14 +707,14 @@ static inline void remove_bit_base(u8 *maximal, u8 *implicant, int bits,
                                    size_t *index, size_t band_size,
                                    size_t dashes) {
   for (; *index < band_size; *index += 1) {
-    bool is_maximal = get(implicant, band_start[dashes] + *index);
+    bool is_maximal = get_bit(implicant, band_start[dashes] + *index);
     for (int b = 0; b < bits; b++) {
       ALGO_OP(1);
-      is_maximal &= !get(implicant, band_start[dashes] + (*index ^ (1 << b)));
+      is_maximal &= !get_bit(implicant, band_start[dashes] + (*index ^ (1 << b)));
     }
 
     ALGO_OP(1);
-    set(maximal, band_start[dashes] + *index, is_maximal);
+    set_bit(maximal, band_start[dashes] + *index, is_maximal);
   }
 }
 

@@ -9,6 +9,7 @@
 #include "../tsc_x86.h"
 #include "../utils/utils.h"
 #include "types.h"
+#include "utils_bit_access.h"
 
 /**
  * Based on `solver_u64_bands_bits_higher_bits.c` and `solver_low_dash2.c`
@@ -40,22 +41,7 @@ typedef union {
 
 const m256i_union_t ones = {.arr = {-1ULL, -1ULL, -1ULL, -1ULL}};
 
-// From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline bool get(uint8_t *arr, size_t i) {
-  ALGO_OP(4);
-  size_t id = i / 8;
-  size_t offset = i % 8;
-  return 1 & (arr[id] >> offset);
-}
 
-// From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline void set(uint8_t *arr, size_t i, bool val) {
-  ALGO_OP(7);
-  size_t id = i / 8;
-  size_t offset = i % 8;
-  arr[id] &= ~(1 << offset);
-  arr[id] |= val << offset;
-}
 
 size_t count(const size_t n, size_t dashes) {
   size_t c = 0;
@@ -472,8 +458,8 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
           MEMORY_ACCESS(dashed);
           ALGO_OP(1);
 
-          set(not_implicant, dashed,
-              get(not_implicant, one) || get(not_implicant, zero));
+          set_bit(not_implicant, dashed,
+              get_bit(not_implicant, one) || get_bit(not_implicant, zero));
         }
       }
     }
@@ -533,9 +519,9 @@ void solve(const size_t n, uint8_t *data, const bool verbose) {
           MEMORY_ACCESS(zero);
           MEMORY_ACCESS(dashed);
           ALGO_OP(1);
-          if (!get(not_implicant, dashed)) {
-            set(not_maximal, zero, true);
-            set(not_maximal, one, true);
+          if (!get_bit(not_implicant, dashed)) {
+            set_bit(not_maximal, zero, true);
+            set_bit(not_maximal, one, true);
           }
         }
         removed_dash_index = next_dash(dash_pattern, removed_dash_index + 1);

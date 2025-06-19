@@ -7,6 +7,7 @@
 #include "../tsc_x86.h"
 #include "../utils/utils.h"
 #include "types.h"
+#include "utils_bit_access.h"
 
 /**
  * Based on `solver_bands_in_bits.c`
@@ -27,22 +28,7 @@ const u64 b_msk[] = {
 
 static inline uint64_t min(uint64_t a, uint64_t b) { return (a < b) ? a : b; }
 
-// From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline bool get(uint8_t *arr, size_t i) {
-  SUPPORT_OP(4);
-  size_t id = i / 8;
-  size_t offset = i % 8;
-  return 1 & (arr[id] >> offset);
-}
 
-// From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline void set(uint8_t *arr, size_t i, bool val) {
-  SUPPORT_OP(7);
-  size_t id = i / 8;
-  size_t offset = i % 8;
-  arr[id] &= ~(1 << offset);
-  arr[id] |= val << offset;
-}
 
 static inline void print_m256i(__m256i vec) {
   uint8_t bytes[32];
@@ -417,10 +403,10 @@ static inline void merge_bit_base(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     // printf("dashed: %zu\n", dashed);
     // printf("zero: %zu\n", zero);
     // printf("one: %zu\n", one);
-    // printf("zero value: %d\n", get(imp, zero));
-    // printf("one value: %d\n", get(imp, one));
+    // printf("zero value: %d\n", get_bit(imp, zero));
+    // printf("one value: %d\n", get_bit(imp, one));
     ALGO_OP(1);
-    set(imp, dashed, get(imp, one) && get(imp, zero));
+    set_bit(imp, dashed, get_bit(imp, one) && get_bit(imp, zero));
   }
 }
 
@@ -571,14 +557,14 @@ static inline void remove_bit_base(u8 *maximal, u8 *implicant, int bits,
                                    size_t *index, size_t band_size,
                                    size_t dashes) {
   for (; *index < band_size; *index += 1) {
-    bool is_maximal = get(implicant, band_start[dashes] + *index);
+    bool is_maximal = get_bit(implicant, band_start[dashes] + *index);
     for (int b = 0; b < bits; b++) {
       ALGO_OP(1);
-      is_maximal &= !get(implicant, band_start[dashes] + (*index ^ (1 << b)));
+      is_maximal &= !get_bit(implicant, band_start[dashes] + (*index ^ (1 << b)));
     }
 
     ALGO_OP(1);
-    set(maximal, band_start[dashes] + *index, is_maximal);
+    set_bit(maximal, band_start[dashes] + *index, is_maximal);
   }
 }
 
@@ -606,7 +592,7 @@ void print_implicant(u64 n, u64 dashes, u64 body) {
 
 void print_implicants(u64 body_size, u8 *maximal, u64 dash_pat, u64 n) {
   for (int i = 0; i < body_size; i++) {
-    if (get(maximal, i)) {
+    if (get_bit(maximal, i)) {
       u64 body = i;
       for (int j = 0; j < n; j++) {
         if (dash_pat >> j & 1) {
@@ -624,13 +610,13 @@ void print_implicants(u64 body_size, u8 *maximal, u64 dash_pat, u64 n) {
 
 void print_array(u8 *arr, size_t size) {
   for (size_t i = 0; i < size; i++) {
-    if (!get(arr, i))
+    if (!get_bit(arr, i))
       continue;
     for (size_t j = 0; j < 4; j++) {
       printf("%ld", i >> (3 - j) & 1);
     }
     printf(": | ");
-    if (get(arr, i))
+    if (get_bit(arr, i))
       printf("1");
     else
       printf("0");

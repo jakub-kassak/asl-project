@@ -7,6 +7,7 @@
 #include "../tsc_x86.h"
 #include "../utils/utils.h"
 #include "types.h"
+#include "utils_bit_access.h"
 
 /**
  * Based on `solver_bands_bits_optimized.c`
@@ -39,22 +40,7 @@ typedef union {
 
 const m256i_union_t ones = {.arr = {-1ULL, -1ULL, -1ULL, -1ULL}};
 
-// From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline bool get(uint8_t *arr, size_t i) {
-  SUPPORT_OP(4);
-  size_t id = i / 8;
-  size_t offset = i % 8;
-  return 1 & (arr[id] >> offset);
-}
 
-// From Jakubs'`u32_lattice_bits` with slight modifications.
-static inline void set(uint8_t *arr, size_t i, bool val) {
-  SUPPORT_OP(7);
-  size_t id = i / 8;
-  size_t offset = i % 8;
-  arr[id] &= ~(1 << offset);
-  arr[id] |= val << offset;
-}
 
 size_t count(const size_t n, size_t dashes) {
   size_t c = 0;
@@ -384,7 +370,7 @@ static inline void merge_bit_base(u64 dash_n, u64 bi, u64 body_sz, u64 block,
         band_start[dash_n] + bi * body_sz * 2 + split_internal + bit; // 01[1]0-
 
     ALGO_OP(1);
-    set(not_imp, dashed, get(not_imp, one) || get(not_imp, zero));
+    set_bit(not_imp, dashed, get_bit(not_imp, one) || get_bit(not_imp, zero));
   }
 }
 
@@ -544,14 +530,14 @@ static inline void remove_bit_base(u8 *not_maximal, u8 *not_implicant, int bits,
     bool close_implicant = false;
     for (int b = 0; b < bits; b++) {
       ALGO_OP(1);
-      if (!get(not_implicant, band_start[dashes] + (*index ^ (1 << b)))) {
+      if (!get_bit(not_implicant, band_start[dashes] + (*index ^ (1 << b)))) {
         close_implicant = true;
       }
     }
 
     if (close_implicant) {
       ALGO_OP(1);
-      set(not_maximal, band_start[dashes] + *index, true);
+      set_bit(not_maximal, band_start[dashes] + *index, true);
     }
   }
 }
