@@ -808,26 +808,26 @@ static inline __m256i remove_bit_u256_local(__m256i imp) {
   };
 
   for (int b = 0; b < 3; b++) {
+    ALGO_OP(512);
     int shift = 1 << b;
     is_maximal = _mm256_andnot_si256(
         _mm256_slli_epi64(_mm256_and_si256(imp, masks[b]), shift), is_maximal);
     is_maximal = _mm256_andnot_si256(
         _mm256_and_si256(_mm256_srli_epi64(imp, shift), masks[b]), is_maximal);
 
-    ALGO_OP(256);
     SUPPORT_OP(256 * 6);
   }
 
   // In 128 word flips.
   for (int b = 3; b < 7; b++) {
-    ALGO_OP(256);
+    ALGO_OP(512);
     SUPPORT_OP(256 * 2);
     is_maximal = _mm256_andnot_si256(
         _mm256_shuffle_epi8(imp, shuffle_masks[b - 3]), is_maximal);
   }
 
   // Shuffle 128 bit word.
-  ALGO_OP(256);
+  ALGO_OP(512);
   SUPPORT_OP(256 * 2);
   is_maximal = _mm256_andnot_si256(_mm256_permute2x128_si256(imp, imp, 0x01),
                                    is_maximal);
@@ -854,7 +854,7 @@ static inline void rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
         __m256i other_impl =
             _mm256_loadu_si256((__m256i *)&implicant[other_actual_index]);
 
-        ALGO_OP(256);
+        ALGO_OP(512);
         SUPPORT_OP(1);
         is_maximal = _mm256_andnot_si256(other_impl, is_maximal);
       }
@@ -875,7 +875,7 @@ static inline void rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
     __m256i other_impl = _mm256_loadu_si256((__m256i *)&implicant[other_index]);
     __m256i is_maximal = _mm256_loadu_si256((__m256i *)&maximal[actual_index]);
 
-    ALGO_OP(256);
+    ALGO_OP(512);
     SUPPORT_OP(256 * 1);
     is_maximal = _mm256_andnot_si256(other_impl, is_maximal);
     _mm256_storeu_si256((__m256i *)&maximal[actual_index], is_maximal);
@@ -889,7 +889,7 @@ static inline void rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
     __m256i other_impl = _mm256_loadu_si256((__m256i *)&implicant[other_index]);
     __m256i is_maximal = _mm256_loadu_si256((__m256i *)&maximal[actual_index]);
 
-    ALGO_OP(256);
+    ALGO_OP(512);
     SUPPORT_OP(256 * 1);
     is_maximal = _mm256_andnot_si256(other_impl, is_maximal);
     _mm256_storeu_si256((__m256i *)&maximal[actual_index], is_maximal);
@@ -926,7 +926,7 @@ static inline void remove_bit_u64(u8 *maximal, u8 *implicant, int bits,
     };
 
     for (int b = 0; b < 6; b++) {
-      ALGO_OP(64);
+      ALGO_OP(128);
       SUPPORT_OP(64 * 10);
       is_maximal &= ~((imp & masks[b]) << (1ULL << b));
       is_maximal &= ~((imp >> (1ULL << b)) & masks[b]);
@@ -935,7 +935,7 @@ static inline void remove_bit_u64(u8 *maximal, u8 *implicant, int bits,
     for (int b = 6; b < bits; b++) {
       size_t other_actual_index =
           (band_start[dashes] + (*index ^ (1 << b))) / 8;
-      ALGO_OP(64);
+      ALGO_OP(128);
       SUPPORT_OP(64 * 2);
       is_maximal &= ~(*(uint64_t *)&implicant[other_actual_index]);
     }
@@ -960,7 +960,7 @@ static inline void remove_bit_u8(u8 *maximal, u8 *implicant, int bits,
     };
 
     for (int b = 0; b < 3; b++) {
-      ALGO_OP(8);
+      ALGO_OP(16);
       SUPPORT_OP(8 * 10);
       is_maximal &= ~((imp & masks[b]) << (1 << b));
       is_maximal &= ~((imp >> (1 << b)) & masks[b]);
@@ -969,7 +969,7 @@ static inline void remove_bit_u8(u8 *maximal, u8 *implicant, int bits,
     for (int b = 3; b < bits; b++) {
       size_t other_actual_index =
           (band_start[dashes] + (*index ^ (1 << b))) / 8;
-      ALGO_OP(8);
+      ALGO_OP(16);
       SUPPORT_OP(8 * 2);
       is_maximal &= ~implicant[other_actual_index];
     }
@@ -984,7 +984,7 @@ static inline void remove_bit_base(u8 *maximal, u8 *implicant, int bits,
   for (; *index < band_size; *index += 1) {
     bool is_maximal = get(implicant, band_start[dashes] + *index);
     for (int b = 0; b < bits; b++) {
-      ALGO_OP(1);
+      ALGO_OP(2);
       SUPPORT_OP(2);
       is_maximal &= !get(implicant, band_start[dashes] + (*index ^ (1 << b)));
     }
