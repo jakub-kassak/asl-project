@@ -42,7 +42,7 @@ cores = [x for x in range(num_cores)]
 # Plot Settings
 plt.rcParams["font.family"] = "Ubuntu Mono"
 plt.rcParams["figure.dpi"] = 300
-px = 1 / plt.rcParams["figure.dpi"]  # pixel in inches
+px = 0.75 / plt.rcParams["figure.dpi"]  # pixel in inches
 
 
 def bold(text: str) -> str:
@@ -338,7 +338,7 @@ def plot_performance(
     # Set labels
     ax.xaxis.label.set(text="Kernel type", size=8)
     ax.yaxis.label.set(
-        text="Ryzen 7600 @ 3.8 GHz; compiled with gcc 13.3.0\nPerformance (Ops/Cycle)",
+        text="Ryzen 5600 @ 3.5 GHz; DDR4 RAM @ 3600 MT/S\n",
         rotation="horizontal",
         ha="left",
         size=8,
@@ -419,7 +419,7 @@ def plot_roofline(
     # Set labels
     ax.xaxis.label.set(text="I(n) [ops / bytes]", size=8)
     ax.yaxis.label.set(
-        text="Ryzen 7600 @ 3.8 GHz; DDR5 RAM @ 6000 MT/S\n"
+        text="Ryzen 5600 @ 3.5 GHz; DDR4 RAM @ 3600 MT/S\n"
         + r"($\pi$ = 4 ops/cycle; $\beta$ = 14.7368 bytes/cycle)"
         + "\n"
         + "P(n) [ops / cycle]",
