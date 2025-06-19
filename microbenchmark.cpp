@@ -61,6 +61,7 @@ typedef union {
 
 const vec_union_u64 ones = {.arr = {-1ULL, -1ULL, -1ULL, -1ULL}};
 
+int repetitions = 10;
 const u64 b_msk[] = {
     0b0101010101010101010101010101010101010101010101010101010101010101ULL,
     0b0011001100110011001100110011001100110011001100110011001100110011ULL,
@@ -964,6 +965,7 @@ static inline __m256i remove_bit_u256_local(__m256i imp) {
   };
 
   for (int b = 0; b < 3; b++) {
+    ALGO_OP(2 * 512);
     int shift = 1 << b;
     is_maximal = _mm256_andnot_si256(
         _mm256_slli_epi64(_mm256_and_si256(imp, masks[b]), shift), is_maximal);
@@ -973,11 +975,13 @@ static inline __m256i remove_bit_u256_local(__m256i imp) {
 
   // In 128 word flips.
   for (int b = 3; b < 7; b++) {
+    ALGO_OP(512);
     is_maximal = _mm256_andnot_si256(
         _mm256_shuffle_epi8(imp, shuffle_masks[b - 3]), is_maximal);
   }
 
   // Shuffle 128 bit word.
+  ALGO_OP(512);
   is_maximal = _mm256_andnot_si256(_mm256_permute2x128_si256(imp, imp, 0x01),
                                    is_maximal);
   return is_maximal;
@@ -999,6 +1003,7 @@ static inline void rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
       __m256i is_maximal = remove_bit_u256_local(imp);
 
       for (int b = 0; b < bits; b++) {
+        ALGO_OP(512);
         size_t other_actual_index = ((offset + i) ^ (1 << b)) << 5;
         __m256i other_impl =
             _mm256_loadu_si256((__m256i *)&implicant[other_actual_index]);
@@ -1016,6 +1021,7 @@ static inline void rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
 
   size_t other_offset = offset ^ (1 << (bits - 1));
   for (size_t i = 0; i < 1UL << (bits - 1); i++) {
+    ALGO_OP(512);
     size_t actual_index = (offset + i) << 5;
     size_t other_index = (other_offset + i) << 5;
 
@@ -1028,6 +1034,7 @@ static inline void rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
 
   // Also resolve in other direction.
   for (size_t i = 0; i < 1UL << (bits - 1); i++) {
+    ALGO_OP(512);
     size_t actual_index = (other_offset + i) << 5;
     size_t other_index = (offset + i) << 5;
 
@@ -1067,6 +1074,7 @@ static inline void remove_bit_u256(u8 *maximal, u8 *implicant, int bits,
 
     for (int b = 0; b < 3; b++) {
       int shift = 1 << b;
+      ALGO_OP(2 * 512);
       is_maximal = _mm256_andnot_si256(
           _mm256_slli_epi64(_mm256_and_si256(imp, masks[b]), shift),
           is_maximal);
@@ -1077,6 +1085,7 @@ static inline void remove_bit_u256(u8 *maximal, u8 *implicant, int bits,
 
     // In 128 word flips.
     for (int b = 3; b < 7; b++) {
+      ALGO_OP(512);
       is_maximal = _mm256_andnot_si256(
           _mm256_shuffle_epi8(imp, shuffle_masks[b - 3]), is_maximal);
     }
@@ -1086,6 +1095,7 @@ static inline void remove_bit_u256(u8 *maximal, u8 *implicant, int bits,
                                      is_maximal);
 
     for (int b = 8; b < bits; b++) {
+      ALGO_OP(512);
       size_t other_actual_index =
           (band_start[dashes] + (*index ^ (1 << b))) / 8;
       __m256i other_impl =
@@ -1117,11 +1127,13 @@ static inline void remove_bit_u64(u8 *maximal, u8 *implicant, int bits,
     };
 
     for (int b = 0; b < 6; b++) {
+      ALGO_OP(2 * 128);
       is_maximal &= ~((imp & masks[b]) << (1ULL << b));
       is_maximal &= ~((imp >> (1ULL << b)) & masks[b]);
     }
 
     for (int b = 6; b < bits; b++) {
+      ALGO_OP(128);
       size_t other_actual_index =
           (band_start[dashes] + (*index ^ (1 << b))) / 8;
       is_maximal &= ~(*(uint64_t *)&implicant[other_actual_index]);
@@ -1147,11 +1159,13 @@ static inline void remove_bit_u8(u8 *maximal, u8 *implicant, int bits,
     };
 
     for (int b = 0; b < 3; b++) {
+      ALGO_OP(2 * 16);
       is_maximal &= ~((imp & masks[b]) << (1 << b));
       is_maximal &= ~((imp >> (1 << b)) & masks[b]);
     }
 
     for (int b = 3; b < bits; b++) {
+      ALGO_OP(16);
       size_t other_actual_index =
           (band_start[dashes] + (*index ^ (1 << b))) / 8;
       is_maximal &= ~implicant[other_actual_index];
@@ -1167,6 +1181,7 @@ static inline void remove_bit_base(u8 *maximal, u8 *implicant, int bits,
   for (; *index < band_size; *index += 1) {
     bool is_maximal = get(implicant, band_start[dashes] + *index);
     for (int b = 0; b < bits; b++) {
+      ALGO_OP(2);
       is_maximal &= !get(implicant, band_start[dashes] + (*index ^ (1 << b)));
     }
 
@@ -1182,7 +1197,6 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   }
   const size_t body_sz = 1 << (n - 1);
 
-  const int repetitions = 2000000;
   double cpu_ghz = 3.493474; // CPU frequency in Hz
   const char *optimization[8] = {
       "Base",           "merge_bit_low0", "merge_bit_low1", "merge_bit_low2",
@@ -1197,9 +1211,9 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   global_operations.algo = 0;
   global_operations.support = 0;
   const auto time_start_base = std::chrono::high_resolution_clock::now();
-  // for (int i = 0; i < repetitions; i++) {
-  //   merge_bit_base(0, 0, body_sz, 0, impl_base, dash_pos);
-  // }
+  for (int i = 0; i < repetitions; i++) {
+    merge_bit_base(0, 0, body_sz, 0, impl_base, dash_pos);
+  }
   const auto time_end_base = std::chrono::high_resolution_clock::now();
   auto duration_ns1 = std::chrono::duration_cast<std::chrono::nanoseconds>(
                           time_end_base - time_start_base)
@@ -1229,9 +1243,9 @@ void time_impl(size_t n, u8 *impl_base, u8 *impl_opt, size_t dash_pos) {
   cout << "Opt(" << optimization[opt_id] << "): " << time_opt / repetitions
        << endl;
   cout << "Cycles base: " << cycles_base << endl;
-  cout << "Operations base: " << base_operations.support << endl;
+  cout << "Operations base: " << base_operations.algo << endl;
   cout << "Cycles opt: " << cycles_opt << endl;
-  cout << "Operations opt: " << opt_operations.support << endl;
+  cout << "Operations opt: " << opt_operations.algo << endl;
   cout << "Speedup: " << time_base / time_opt << endl;
 }
 
@@ -1248,7 +1262,7 @@ void time_max(size_t n, u8 *impl_base, u8 *impl_opt, u8 *max_base, u8 *max_opt,
   }
 
   size_t index = 0;
-  const int repetitions = 200;
+  double cpu_ghz = 3.493474; // CPU frequency in Hz
 
   // Warm up
   for (int i = 0; i < repetitions; i++) {
@@ -1256,13 +1270,22 @@ void time_max(size_t n, u8 *impl_base, u8 *impl_opt, u8 *max_base, u8 *max_opt,
     remove_bit_base(max_opt, impl_opt, n, &index, body_sz, 0);
   }
 
+  global_operations.algo = 0;
+  global_operations.support = 0;
   const auto time_start_base = std::chrono::high_resolution_clock::now();
   for (int i = 0; i < repetitions; i++) {
     size_t index = 0;
     remove_bit_base(max_base, impl_base, n, &index, body_sz, 0);
   }
   const auto time_end_base = std::chrono::high_resolution_clock::now();
+  auto duration_ns1 = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                          time_end_base - time_start_base)
+                          .count();
+  uint64_t cycles_base = static_cast<uint64_t>(duration_ns1 * cpu_ghz);
+  auto base_operations = global_operations;
 
+  global_operations.algo = 0;
+  global_operations.support = 0;
   const char *optimization = "none";
   const auto time_start_opt = std::chrono::high_resolution_clock::now();
   for (int i = 0; i < repetitions; i++) {
@@ -1293,11 +1316,22 @@ void time_max(size_t n, u8 *impl_base, u8 *impl_opt, u8 *max_base, u8 *max_opt,
     remove_bit_base(max_opt, impl_opt, n, &index, body_sz, 0);
   }
   const auto time_end_opt = std::chrono::high_resolution_clock::now();
+  auto opt_operations = global_operations;
+  auto duration_ns2 = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                          time_end_opt - time_start_opt)
+                          .count();
+  uint64_t cycles_opt = static_cast<uint64_t>(duration_ns2 * cpu_ghz);
 
+  auto time_base = time_end_base - time_start_base;
+  auto time_opt = time_end_opt - time_start_opt;
   cout << "======== Maximal Step ========" << endl;
   cout << "Base: " << (time_end_base - time_start_base) / repetitions << endl;
   cout << "Opt(" << optimization
        << "): " << (time_end_opt - time_start_opt) / repetitions << endl;
+  cout << "Operations base: " << base_operations.algo<< endl;
+  cout << "Cycles opt: " << cycles_opt << endl;
+  cout << "Operations opt: " << opt_operations.algo << endl;
+  cout << "Speedup: " << time_base / time_opt << endl;
 }
 
 int main(int argc, char **argv) {
@@ -1312,7 +1346,7 @@ int main(int argc, char **argv) {
   bool test_correctness = false;
 
   // Read argument
-  while ((opt = getopt(argc, argv, "s:d:hat")) != -1) {
+  while ((opt = getopt(argc, argv, "s:d:r:hat")) != -1) {
     switch (opt) {
     case 's':
       if (optarg == nullptr || optarg[0] == '\0') {
@@ -1320,6 +1354,13 @@ int main(int argc, char **argv) {
         exit(EXIT_FAILURE);
       }
       seed = std::stoull(optarg);
+      break;
+    case 'r':
+      if (optarg == nullptr || optarg[0] == '\0') {
+        cout << "'-s' needs an input" << endl;
+        exit(EXIT_FAILURE);
+      }
+      repetitions = std::stoull(optarg);
       break;
     case 'd':
       if (optarg == nullptr || optarg[0] == '\0') {
@@ -1412,7 +1453,7 @@ int main(int argc, char **argv) {
     }
 
     if (do_all) {
-      for (size_t i = 0; i < n; i++) {
+      for (size_t i = 0; i < 8; i++) {
         time_impl(n, &impl_base[0], &impl_opt[0], i);
       }
     } else {

@@ -44,8 +44,12 @@ for line in input_cost.splitlines():
     ops_match = operations_opt_re.search(line)
     if ops_match and current_opt:
         operations_opt = int(ops_match.group(1))
-        operations["opt-1.0"].append((operations_opt))
-        operations["base-1.0"].append((operations_base))
+        if current_opt.startswith("merge"):
+            prefix = "merge."
+        else:
+            prefix = "remove."
+        operations[prefix+"opt-1.0"].append((operations_opt))
+        operations[prefix+"base-1.0"].append((operations_base))
 
 
 for line in input_cycles.splitlines():
@@ -61,8 +65,12 @@ for line in input_cycles.splitlines():
         cycles_base = int(cycles_base_match.group(1))
     elif cycles_opt_match := cycles_opt_re.search(line):
         cycles_opt = int(cycles_opt_match.group(1))
-        cycles["opt-1.0"].append((cycles_opt, opt_ns))
-        cycles["base-1.0"].append((cycles_base, base_ns))
+        if current_opt.startswith("merge"):
+            prefix = "merge."
+        else:
+            prefix = "remove."
+        cycles[prefix+"opt-1.0"].append((cycles_opt, opt_ns))
+        cycles[prefix+"base-1.0"].append((cycles_base, base_ns))
 
 
 # Output as JSON
