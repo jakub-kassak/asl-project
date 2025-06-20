@@ -196,7 +196,7 @@ static inline void merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   if (body_sz == 128) {
     SUPPORT_OP(128 * 4 + 64 * 6);
-    ALGO_OP(64);
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -221,6 +221,7 @@ static inline void merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     // store
     size_t curr_id = band_start[dash_n + 1] + block * body_sz + i; // 01-0-
     _mm_storeu_si128(curr_ptr++, dashed0123);
+    return;
   }
 
   for (; i < body_sz; i += 256) {
@@ -326,7 +327,7 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   if (body_sz == 128) {
     SUPPORT_OP(256 * 4 + 64 * 6);
-    ALGO_OP(64);
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -351,6 +352,7 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     // store
     size_t curr_id = band_start[dash_n + 1] + block * body_sz + i; // 01-0-
     _mm_storeu_si128(curr_ptr++, dashed0123);
+    return;
   }
 
   for (; i < body_sz; i += 256) {
@@ -457,7 +459,7 @@ static inline void merge_bit_low2(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   if (body_sz == 128) {
     SUPPORT_OP(256 * 4 + 128 * 6);
-    ALGO_OP(64);
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -482,6 +484,7 @@ static inline void merge_bit_low2(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     // store
     size_t curr_id = band_start[dash_n + 1] + block * body_sz + i; // 01-0-
     _mm_storeu_si128(curr_ptr++, dashed0123);
+    return;
   }
 
   for (; i < body_sz; i += 256) {
@@ -747,7 +750,6 @@ static inline void merge_bit_base(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     size_t one =
         band_start[dash_n] + bi * body_sz * 2 + split_internal + bit; // 01[1]0-
 
-    ALGO_OP(1);
     set_bit(imp, dashed, get_bit(imp, one) && get_bit(imp, zero));
   }
 }
