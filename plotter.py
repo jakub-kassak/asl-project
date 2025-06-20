@@ -351,8 +351,12 @@ def plot_performance(
 
     # Set ticks & horizontal lines
     inputs = [x for x in range(start_n, max_n + 1)]
+    xticks = inputs[:]
+    xticks[4] = 7
+    xticks[5] = 8
     y_ticks = [2**x for x in range(-5, 15, 2)]
     ax.xaxis.set_ticks(inputs)
+    ax.xaxis.set_ticklabels(xticks)
     ax.yaxis.set_ticks(y_ticks)
     ax.tick_params(axis="x", labelsize=12)
     ax.tick_params(axis="y", labelsize=12)
