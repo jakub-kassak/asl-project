@@ -45,9 +45,9 @@ for line in input_cost.splitlines():
     if ops_match and current_opt:
         operations_opt = int(ops_match.group(1))
         if current_opt.startswith("merge"):
-            prefix = "merge "
+            prefix = "implicant "
         else:
-            prefix = "reduce "
+            prefix = "maximal "
         operations[prefix+"optimized-1.0"].append((operations_opt))
         operations[prefix+"base-1.0"].append((operations_base))
 
@@ -66,9 +66,9 @@ for line in input_cycles.splitlines():
     elif cycles_opt_match := cycles_opt_re.search(line):
         cycles_opt = int(cycles_opt_match.group(1))
         if current_opt.startswith("merge"):
-            prefix = "merge "
+            prefix = "implicant "
         else:
-            prefix = "reduce "
+            prefix = "maximal "
         cycles[prefix+"optimized-1.0"].append((cycles_opt, opt_ns))
         cycles[prefix+"base-1.0"].append((cycles_base, base_ns))
 
