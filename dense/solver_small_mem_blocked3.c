@@ -116,7 +116,7 @@ static inline bool merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   size_t prev_id = band_start[dash_n] + bi * body_sz * 2;    // 0100-
   size_t curr_id = band_start[dash_n + 1] + block * body_sz; // 01-0-
   if (body_sz == 8) {
-    // load
+    ALGO_OP(8);
     u16 vals = ((u16 *)imp)[prev_id / 16];
 
     u64 dashed_holed =
@@ -129,7 +129,7 @@ static inline bool merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     return dashed > 0;
   }
   if (body_sz == 16) {
-    // load
+    ALGO_OP(16);
     u32 vals = ((u32 *)imp)[prev_id / 32];
 
     u64 dashed_holed =
@@ -142,7 +142,7 @@ static inline bool merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     return dashed > 0;
   }
   if (body_sz == 32) {
-    // load
+    ALGO_OP(32);
     size_t prev_id = band_start[dash_n] + bi * body_sz * 2; // 0100-
     u64 vals = ((u64 *)imp)[prev_id / 64];
 
@@ -159,7 +159,7 @@ static inline bool merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   vec *prev_ptr = (vec *)(&((u64 *)imp)[prev_id / 64]);
   __m128i *curr_ptr = (__m128i *)&((u64 *)imp)[curr_id / 64];
   if (body_sz == 64) {
-    // load
+    ALGO_OP(64);
     vec vals = _mm256_loadu_si256(prev_ptr);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -181,7 +181,7 @@ static inline bool merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   }
 
   if (body_sz == 128) {
-    // load
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -211,7 +211,7 @@ static inline bool merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   vec any_maximal = _mm256_setzero_si256();
   for (u64 i = 0; i < body_sz; i += 256) {
-    // —— First chunk ——
+    ALGO_OP(256);
     vec vals0 = _mm256_loadu_si256(prev_ptr++);
     vec part10 = _mm256_and_si256(vals0, mask);
     vec part20 = _mm256_srli_epi64(_mm256_andnot_si256(mask, vals0), bit);
@@ -242,7 +242,7 @@ static inline bool merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   size_t prev_id = band_start[dash_n] + bi * body_sz * 2;    // 0100-
   size_t curr_id = band_start[dash_n + 1] + block * body_sz; // 01-0-
   if (body_sz == 8) {
-    // load
+    ALGO_OP(8);
     u16 vals = ((u16 *)imp)[prev_id / 16];
 
     u64 dashed_holed =
@@ -255,7 +255,7 @@ static inline bool merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     return dashed > 0;
   }
   if (body_sz == 16) {
-    // load
+    ALGO_OP(16);
     u32 vals = ((u32 *)imp)[prev_id / 32];
 
     u64 dashed_holed =
@@ -268,7 +268,7 @@ static inline bool merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     return dashed > 0;
   }
   if (body_sz == 32) {
-    // load
+    ALGO_OP(32);
     size_t prev_id = band_start[dash_n] + bi * body_sz * 2; // 0100-
     u64 vals = ((u64 *)imp)[prev_id / 64];
 
@@ -285,7 +285,7 @@ static inline bool merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   vec *prev_ptr = (vec *)(&((u64 *)imp)[prev_id / 64]);
   __m128i *curr_ptr = (__m128i *)&((u64 *)imp)[curr_id / 64];
   if (body_sz == 64) {
-    // load
+    ALGO_OP(64);
     vec vals = _mm256_loadu_si256(prev_ptr);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -307,7 +307,7 @@ static inline bool merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   }
 
   if (body_sz == 128) {
-    // load
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -337,7 +337,7 @@ static inline bool merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   vec any_maximal = _mm256_setzero_si256();
   for (u64 i = 0; i < body_sz; i += 256) {
-    // —— First chunk ——
+    ALGO_OP(256);
     vec vals0 = _mm256_loadu_si256(prev_ptr++);
     vec part10 = _mm256_and_si256(vals0, mask);
     vec part20 = _mm256_srli_epi64(_mm256_andnot_si256(mask, vals0), bit);
@@ -368,7 +368,7 @@ static inline bool merge_bit_low2(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   size_t prev_id = band_start[dash_n] + bi * body_sz * 2;    // 0100-
   size_t curr_id = band_start[dash_n + 1] + block * body_sz; // 01-0-
   if (body_sz == 8) {
-    // load
+    ALGO_OP(8);
     u16 vals = ((u16 *)imp)[prev_id / 16];
 
     u64 dashed_holed =
@@ -381,7 +381,7 @@ static inline bool merge_bit_low2(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     return dashed > 0;
   }
   if (body_sz == 16) {
-    // load
+    ALGO_OP(16);
     u32 vals = ((u32 *)imp)[prev_id / 32];
 
     u64 dashed_holed =
@@ -394,7 +394,7 @@ static inline bool merge_bit_low2(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     return dashed > 0;
   }
   if (body_sz == 32) {
-    // load
+    ALGO_OP(32);
     size_t prev_id = band_start[dash_n] + bi * body_sz * 2; // 0100-
     u64 vals = ((u64 *)imp)[prev_id / 64];
 
@@ -411,7 +411,7 @@ static inline bool merge_bit_low2(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   vec *prev_ptr = (vec *)(&((u64 *)imp)[prev_id / 64]);
   __m128i *curr_ptr = (__m128i *)&((u64 *)imp)[curr_id / 64];
   if (body_sz == 64) {
-    // load
+    ALGO_OP(64);
     vec vals = _mm256_loadu_si256(prev_ptr);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -433,7 +433,7 @@ static inline bool merge_bit_low2(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   }
 
   if (body_sz == 128) {
-    // load
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -463,7 +463,7 @@ static inline bool merge_bit_low2(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   vec any_implicant = _mm256_setzero_si256();
   for (u64 i = 0; i < body_sz; i += 256) {
-    // —— First chunk ——
+    ALGO_OP(256);
     vec vals0 = _mm256_loadu_si256(prev_ptr++);
     vec part10 = _mm256_and_si256(vals0, mask);
     vec part20 = _mm256_srli_epi64(_mm256_andnot_si256(mask, vals0), bit);
@@ -556,7 +556,7 @@ static inline bool merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   __m256i any_imp = _mm256_setzero_si256();
   for (u64 internal = 0; internal < body_sz; internal += 256) {
-    // load
+    ALGO_OP(256);
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
     vec v1 = _mm256_lddqu_si256((vec *)addr(imp, prev_id));
     vec v2 = _mm256_lddqu_si256((vec *)addr(imp, prev_id + 256));
@@ -583,7 +583,6 @@ static inline bool merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
     u64 curr_id = band_start[dash_n + 1] + block * body_sz + internal; // 01-0-
     vec v13 = _mm256_lddqu_si256((vec *)addr(imp, curr_id));
     vec v14 = _mm256_andnot_si256(store_mask, v13);
-    ALGO_OP(256);
     vec v15 = _mm256_or_si256(v14, v12);
     _mm256_storeu_si256((vec *)addr(imp, curr_id), v15);
     any_imp = _mm256_or_si256(v9, any_imp);
@@ -860,7 +859,6 @@ static inline bool remove_bit_u64(u8 *implicant, int bits, size_t *index,
       is_maximal &= ~(*(uint64_t *)&implicant[other_actual_index]);
     }
 
-    ALGO_OP(64);
     *((uint64_t *)&maximal[actual_index]) = is_maximal;
     any_maximal |= is_maximal;
   }
@@ -896,7 +894,6 @@ static inline bool remove_bit_u8(u8 *implicant, int bits, size_t *index,
       is_maximal &= ~implicant[other_actual_index];
     }
 
-    ALGO_OP(8);
     maximal[actual_index] = is_maximal;
     any_maximal |= is_maximal;
   }
@@ -914,7 +911,6 @@ static inline bool remove_bit_base(u8 *implicant, int bits, size_t *index,
       is_maximal &= !get_bit(implicant, band_start[dashes] + (*index ^ (1ULL << b)));
     }
 
-    ALGO_OP(1);
     any_maximal |= is_maximal;
     set_bit(maximal, band_start[dashes] + *index, is_maximal);
   }
