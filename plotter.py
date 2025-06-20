@@ -427,7 +427,7 @@ def plot_roofline(
 
     ax.tick_params(axis="x", labelsize=12)
     ax.tick_params(axis="y", labelsize=12)
-    ax.grid(True, linestyle="-", c="white", lw=0.5, zorder=10)
+    ax.grid(True, linestyle="-", c="white", lw=1, zorder=10)
 
     # ========================= PLOT ========================= #
 
@@ -776,9 +776,9 @@ if __name__ == "__main__":
         save_data(timings, "timings", output)
 
     max_n = max(impls, key=lambda impl: impl["n"])["n"]
-    if gen_ops:
-        plot_ops(ops, impls, max_n)
-        save_plot("ops", output)
+    # if gen_ops:
+    #     plot_ops(ops, impls, max_n)
+    #     save_plot("ops", output)
     if gen_runtime:
         plot_runtime(runtimes, impls, max_n)
         save_plot("runtime", output)
