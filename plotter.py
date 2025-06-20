@@ -401,11 +401,10 @@ def plot_roofline(
     ax.xaxis.label.set(text="I(n) [ops / bytes]", size=16)
     ax.yaxis.label.set(
         text="Ryzen 5600 @ 3.5 GHz; DDR4 RAM @ 3600 MT/S\n"
+        + "P(n) [ops / cycle]"
         + "("
         + r"$\beta$"
-        + f" = {beta} bytes/cycle)"
-        + "\n"
-        + "P(n) [ops / cycle]",
+        + f" = {beta} bytes/cycle)",
         rotation="horizontal",
         ha="left",
         size=16,
