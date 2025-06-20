@@ -46,7 +46,7 @@ const m256i_union_t ones = {.arr = {-1ULL, -1ULL, -1ULL, -1ULL}};
 
 // From Jakubs'`u32_lattice_bits` with slight modifications.
 static inline bool get(uint8_t *arr, size_t i) {
-  // SUPPORT_OP(2);
+  SUPPORT_OP(2);
   size_t id = i / 8;
   size_t offset = i % 8;
   return 1 & (arr[id] >> offset);
@@ -54,7 +54,7 @@ static inline bool get(uint8_t *arr, size_t i) {
 
 // From Jakubs'`u32_lattice_bits` with slight modifications.
 static inline void set(uint8_t *arr, size_t i, bool val) {
-  // SUPPORT_OP(5);
+  SUPPORT_OP(5);
   size_t id = i / 8;
   size_t offset = i % 8;
   arr[id] &= ~(1 << offset);
@@ -238,7 +238,7 @@ static inline void merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   if (body_sz == 128) {
     SUPPORT_OP(128 * 4 + 64 * 6);
-    ALGO_OP(64);
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -368,7 +368,7 @@ static inline void merge_bit_low1(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   if (body_sz == 128) {
     SUPPORT_OP(256 * 4 + 64 * 6);
-    ALGO_OP(64);
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -499,7 +499,7 @@ static inline void merge_bit_low2(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
   if (body_sz == 128) {
     SUPPORT_OP(256 * 4 + 128 * 6);
-    ALGO_OP(64);
+    ALGO_OP(128);
     vec vals = _mm256_loadu_si256(prev_ptr++);
 
     vec part1 = _mm256_and_si256(vals, mask);
@@ -653,7 +653,7 @@ static inline void merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
 #pragma GCC unroll 4
   for (u64 internal = 0; internal < body_sz; internal += 256) {
-    ALGO_OP(body_sz);
+    ALGO_OP(256);
     SUPPORT_OP(256 * 11);
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
@@ -730,29 +730,43 @@ static inline void merge_bit_low7(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
 static inline void merge_bit_high(u64 dash_n, u64 bi, u64 body_sz, u64 block,
                                   u8 *imp, size_t bit_pow) {
-  size_t inner_size = 1 << bit_pow;
-  size_t outer_size = inner_size << 1;
-  // Loop through the bits before i
-  for (int j = 0; j < body_sz >> bit_pow; j++) {
-    // Loop through bits after i (inner body)
-    for (int k = 0; k < inner_size; k += 256) {
-      ALGO_OP(256);
-      SUPPORT_OP(256 * 1);
-      // Calculating indices
-      size_t dashed_index =
-          band_start[dash_n + 1] + block * body_sz + j * inner_size + k;
-      size_t zero_index =
-          band_start[dash_n] + bi * body_sz * 2 + j * outer_size + k;
-      size_t one_index = zero_index + inner_size;
+  // sizes in bits
+  const size_t inner_bits = 1 << bit_pow;
+  const size_t outer_bits = inner_bits << 1;
 
-      // Getting dashed term
-      __m256i zero = _mm256_loadu_si256((__m256i *)(imp + zero_index / 8));
-      __m256i one = _mm256_loadu_si256((__m256i *)(imp + one_index / 8));
-      ALGO_OP(256);
-      __m256i dashed = _mm256_and_si256(zero, one);
+  // bases in bits
+  const size_t dashed_bits_base = band_start[dash_n + 1] + block * body_sz;
+  const size_t zero_bits_base = band_start[dash_n] + bi * body_sz * 2;
 
-      // Storing to implicant
-      _mm256_storeu_si256((__m256i *)(imp + dashed_index / 8), dashed);
+  // convert everything to byte‑offsets
+  const size_t dashed_base_b = dashed_bits_base / 8;
+  const size_t zero_base_b = zero_bits_base / 8;
+  const size_t inner_bytes = inner_bits / 8;
+  const size_t outer_bytes = outer_bits / 8;
+
+  // how many 256‑bit (32‑byte) ops per row
+  const size_t chunks_per_row = inner_bytes / 32;
+
+  u8 *dashed_ptr = imp + dashed_base_b;
+  u8 *zero_ptr = imp + zero_base_b;
+
+  // outer: rows
+  for (size_t row = 0; row < (body_sz >> bit_pow); row++) {
+    u8 *row_zero = zero_ptr + row * outer_bytes;
+    u8 *row_one = row_zero + inner_bytes;
+    u8 *row_dashed = dashed_ptr + row * inner_bytes;
+
+    // inner: 256‑bit (32‑byte) chunks
+    // you can add: #pragma GCC unroll 4
+    for (size_t c = 0; c < chunks_per_row; c++) {
+      __m256i z = _mm256_loadu_si256((__m256i *)(row_zero + c * 32));
+      __m256i o = _mm256_loadu_si256((__m256i *)(row_one + c * 32));
+      __m256i d = _mm256_and_si256(z, o);
+      _mm256_storeu_si256((__m256i *)(row_dashed + c * 32), d);
+
+      // accounting ops for your analysis/performance counters:
+      ALGO_OP(256);
+      SUPPORT_OP(256);
     }
   }
 }
@@ -774,8 +788,6 @@ static inline void merge_bit_base(u64 dash_n, u64 bi, u64 body_sz, u64 block,
         band_start[dash_n] + bi * body_sz * 2 + split_internal; // 01[0]0-
     size_t one =
         band_start[dash_n] + bi * body_sz * 2 + split_internal + bit; // 01[1]0-
-
-    ALGO_OP(1);
     set(imp, dashed, get(imp, one) && get(imp, zero));
   }
 }
@@ -810,13 +822,13 @@ static inline __m256i remove_bit_u256_local(__m256i imp) {
   };
 
   for (int b = 0; b < 3; b++) {
+    ALGO_OP(256);
     int shift = 1 << b;
     is_maximal = _mm256_andnot_si256(
         _mm256_slli_epi64(_mm256_and_si256(imp, masks[b]), shift), is_maximal);
     is_maximal = _mm256_andnot_si256(
         _mm256_and_si256(_mm256_srli_epi64(imp, shift), masks[b]), is_maximal);
 
-    ALGO_OP(256);
     SUPPORT_OP(256 * 6);
   }
 
@@ -844,34 +856,24 @@ const int cutoff = 10;
 // maximal and implicant on on the current block.
 static inline void rec_remove_vec(u8 *maximal, u8 *implicant, int bits,
                                   size_t offset) {
-  if (bits <= 10) {
+  if (bits <= cutoff) {
     for (size_t i = 0; i < (1UL << bits); i++) {
       size_t actual_index = (offset + i) << 5;
 
-      // Precompute once per i:
-      size_t base_idx = offset + i; // in “chunks” of 32 bytes
-      vec *base_ptr =
-          (vec *)implicant + base_idx; // points to implicant[ base_idx << 5 ]
+      __m256i imp = _mm256_loadu_si256((__m256i *)&implicant[actual_index]);
+      __m256i is_maximal = remove_bit_u256_local(imp);
 
-      __m256i imp0 = _mm256_loadu_si256(base_ptr);
-      __m256i is_maximal = remove_bit_u256_local(imp0);
-
-      #pragma GCC unroll 10
       for (int b = 0; b < bits; b++) {
-        // compute the other chunk‐index (still in units of 32 bytes):
-        size_t other_idx = base_idx ^ (((size_t)1) << b);
-
-        // pointer arithmetic: just offset in vec‐elements
-        vec *other_ptr = base_ptr + (other_idx - base_idx);
-
-        __m256i other_impl = _mm256_loadu_si256(other_ptr);
+        size_t other_actual_index = ((offset + i) ^ (1 << b)) << 5;
+        __m256i other_impl =
+            _mm256_loadu_si256((__m256i *)&implicant[other_actual_index]);
 
         ALGO_OP(256);
-        SUPPORT_OP(256);
+        SUPPORT_OP(1);
         is_maximal = _mm256_andnot_si256(other_impl, is_maximal);
       }
 
-      _mm256_storeu_si256(base_ptr, is_maximal);
+      _mm256_storeu_si256((__m256i *)&maximal[actual_index], is_maximal);
     }
     return;
   }

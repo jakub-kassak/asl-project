@@ -325,39 +325,6 @@ static inline void merge_bit_low0(u64 dash_n, u64 bi, u64 body_sz, u64 block,
   u64 bit = 1L << dash_pos;
   size_t prev_id = band_start[dash_n] + bi * body_sz * 2;    // 0100-
   size_t curr_id = band_start[dash_n + 1] + block * body_sz; // 01-0-
-  if (body_sz == 8) {
-    SUPPORT_OP(6);
-    ALGO_OP(8);
-
-    u16 vals = ((u16 *)imp)[prev_id / 16];
-    u64 dashed_holed =
-        (vals & b_msk[dash_pos]) & ((vals & ~b_msk[dash_pos]) >> bit);
-
-    u64 dashed = _pext_u64(dashed_holed, b_msk[dash_pos]);
-    imp[curr_id / 8] = ((u8)dashed);
-    return;
-  }
-  if (body_sz == 16) {
-    SUPPORT_OP(6);
-    ALGO_OP(16);
-    u32 vals = ((u32 *)imp)[prev_id / 32];
-    u64 dashed_holed =
-        (vals & b_msk[dash_pos]) & ((vals & ~b_msk[dash_pos]) >> bit);
-    u64 dashed = _pext_u64(dashed_holed, b_msk[dash_pos]);
-    ((u16 *)imp)[curr_id / 16] = ((u16)dashed);
-    return;
-  }
-  if (body_sz == 32) {
-    SUPPORT_OP(6);
-    ALGO_OP(32);
-    size_t prev_id = band_start[dash_n] + bi * body_sz * 2; // 0100-
-    u64 vals = ((u64 *)imp)[prev_id / 64];
-    u64 dashed_holed =
-        (vals & b_msk[dash_pos]) & ((vals & ~b_msk[dash_pos]) >> bit);
-    u64 dashed = _pext_u64(dashed_holed, b_msk[dash_pos]);
-    ((u32 *)imp)[curr_id / 32] = dashed;
-    return;
-  }
   vec mask = _mm256_set1_epi64x(b_msk[dash_pos]);
   u64 i = 0;
   vec *prev_ptr = (vec *)(&((u64 *)imp)[prev_id / 64]);
@@ -879,28 +846,43 @@ static inline void merge_bit_low7(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
 static inline void merge_bit_high(u64 dash_n, u64 bi, u64 body_sz, u64 block,
                                   u8 *imp, size_t bit_pow) {
-  size_t inner_size = 1 << bit_pow;
-  size_t outer_size = inner_size << 1;
-  // Loop through the bits before i
-  for (int j = 0; j < body_sz >> bit_pow; j++) {
-    // Loop through bits after i (inner body)
-    for (int k = 0; k < inner_size; k += 256) {
+  // sizes in bits
+  const size_t inner_bits = 1 << bit_pow;
+  const size_t outer_bits = inner_bits << 1;
+
+  // bases in bits
+  const size_t dashed_bits_base = band_start[dash_n + 1] + block * body_sz;
+  const size_t zero_bits_base = band_start[dash_n] + bi * body_sz * 2;
+
+  // convert everything to byte‑offsets
+  const size_t dashed_base_b = dashed_bits_base / 8;
+  const size_t zero_base_b = zero_bits_base / 8;
+  const size_t inner_bytes = inner_bits / 8;
+  const size_t outer_bytes = outer_bits / 8;
+
+  // how many 256‑bit (32‑byte) ops per row
+  const size_t chunks_per_row = inner_bytes / 32;
+
+  u8 *dashed_ptr = imp + dashed_base_b;
+  u8 *zero_ptr = imp + zero_base_b;
+
+  // outer: rows
+  for (size_t row = 0; row < (body_sz >> bit_pow); row++) {
+    u8 *row_zero = zero_ptr + row * outer_bytes;
+    u8 *row_one = row_zero + inner_bytes;
+    u8 *row_dashed = dashed_ptr + row * inner_bytes;
+
+// inner: 256‑bit (32‑byte) chunks
+#pragma GCC unroll 2
+    for (size_t c = 0; c < chunks_per_row; c++) {
+      __m256i z = _mm256_loadu_si256((__m256i *)(row_zero + c * 32));
+      __m256i o = _mm256_loadu_si256((__m256i *)(row_one + c * 32));
+      __m256i d = _mm256_and_si256(z, o);
+      _mm256_storeu_si256((__m256i *)(row_dashed + c * 32), d);
+
+      // accounting ops for your analysis/performance counters:
       ALGO_OP(256);
       SUPPORT_OP(256);
-      // Calculating indices
-      size_t dashed_index =
-          band_start[dash_n + 1] + block * body_sz + j * inner_size + k;
-      size_t zero_index =
-          band_start[dash_n] + bi * body_sz * 2 + j * outer_size + k;
-      size_t one_index = zero_index + inner_size;
-
-      // Getting dashed term
-      __m256i zero = _mm256_loadu_si256((__m256i *)(imp + zero_index / 8));
-      __m256i one = _mm256_loadu_si256((__m256i *)(imp + one_index / 8));
-      __m256i dashed = _mm256_and_si256(zero, one);
-
-      // Storing to implicant
-      _mm256_storeu_si256((__m256i *)(imp + dashed_index / 8), dashed);
     }
   }
 }
