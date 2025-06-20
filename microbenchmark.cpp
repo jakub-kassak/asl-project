@@ -1460,9 +1460,11 @@ int main(int argc, char **argv) {
     }
 
     if (do_all) {
-      for (size_t i = 0; i <= 8; i++) {
+      for (size_t i = 0; i <= 3; i++) {
         time_impl(n, &impl_base[0], &impl_opt[0], i);
       }
+      time_impl(n, &impl_base[0], &impl_opt[0], 7);
+      time_impl(n, &impl_base[0], &impl_opt[0], 8);
     } else {
       time_impl(n, &impl_base[0], &impl_opt[0], dash_pos);
     }
