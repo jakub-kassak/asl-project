@@ -615,7 +615,7 @@ static inline void merge_bit_low3(u64 dash_n, u64 bi, u64 body_sz, u64 block,
 
 #pragma GCC unroll 4
   for (u64 internal = 0; internal < body_sz; internal += 256) {
-    ALGO_OP(body_sz);
+    ALGO_OP(256);
     SUPPORT_OP(256 * 11);
     // load
     u64 prev_id = band_start[dash_n] + bi * body_sz * 2 + 2 * internal; // 0100-
